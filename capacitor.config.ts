@@ -5,7 +5,13 @@ const config: CapacitorConfig = {
 	appName: 'MySport',
 	webDir: 'dist/app/browser',
 	server: {
+		url: 'https://mysport.itkamianets.com',
 		androidScheme: 'https',
+		allowNavigation: [
+			'mysport.itkamianets.com',
+			'*.firebaseapp.com',
+			'accounts.google.com',
+		],
 	},
 };
 
