@@ -19,26 +19,18 @@ export class LoginComponent implements OnInit {
 	protected readonly isAnonSigningIn = signal(false);
 	protected readonly externalAuthMode = signal(false);
 
-	async ngOnInit(): Promise<void> {
+	ngOnInit(): void {
 		if (!isPlatformBrowser(this._platformId) || this.authService.isNativeApp) {
 			return;
 		}
 
+		// Clean up any leftover redirect flags from earlier versions
+		window.sessionStorage.removeItem('mysport_native_auth');
+		window.sessionStorage.removeItem('mysport_native_redirect_started');
+
 		const search = new URLSearchParams(window.location.search);
-		const isExternalBridge =
-			search.get('nativeAuth') === '1' ||
-			window.sessionStorage.getItem('mysport_native_auth') === '1';
-
-		if (!isExternalBridge) {
-			return;
-		}
-
-		this.externalAuthMode.set(true);
-		this.isGoogleSigningIn.set(true);
-		try {
-			await this.authService.handleExternalAuthPage();
-		} finally {
-			this.isGoogleSigningIn.set(false);
+		if (search.get('nativeAuth') === '1') {
+			this.externalAuthMode.set(true);
 		}
 	}
 

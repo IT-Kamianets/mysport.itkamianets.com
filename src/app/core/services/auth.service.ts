@@ -14,18 +14,14 @@ import {
 	signInAnonymously as firebaseSignInAnonymously,
 	signOut as firebaseSignOut,
 	getAuth,
-	getRedirectResult,
 	linkWithCredential,
 	linkWithPopup,
 	onAuthStateChanged,
 	signInWithCredential,
 	signInWithPopup,
-	signInWithRedirect,
 } from 'firebase/auth';
 import { firebaseConfig } from '../../../environments/firebase.config';
 
-const NATIVE_AUTH_FLAG_KEY = 'mysport_native_auth';
-const NATIVE_REDIRECT_STARTED_KEY = 'mysport_native_redirect_started';
 const APP_AUTH_CALLBACK_URL = 'com.itkamianets.mysport://auth';
 
 @Injectable({
@@ -201,59 +197,16 @@ export class AuthService {
 	}
 
 	/**
-	 * Runs inside the external system browser (Chrome Custom Tab) on /login?nativeAuth=1.
-	 * Completes any pending redirect result and bounces OAuth tokens back to the native app.
-	 */
-	public async handleExternalAuthPage(): Promise<'redirected_to_app' | 'needs_action' | 'none'> {
-		if (!isPlatformBrowser(this._platformId) || this.isNativeApp || !this._auth) {
-			return 'none';
-		}
-
-		const hasQueryFlag = new URLSearchParams(window.location.search).get('nativeAuth') === '1';
-		const hasStoredFlag = window.sessionStorage.getItem(NATIVE_AUTH_FLAG_KEY) === '1';
-		if (!hasQueryFlag && !hasStoredFlag) {
-			return 'none';
-		}
-
-		window.sessionStorage.setItem(NATIVE_AUTH_FLAG_KEY, '1');
-
-		try {
-			const redirectResult = await getRedirectResult(this._auth);
-			if (redirectResult) {
-				const oauthCred = GoogleAuthProvider.credentialFromResult(redirectResult);
-				if (this._handoffCredentialToApp(oauthCred)) {
-					return 'redirected_to_app';
-				}
-			}
-		} catch (err: unknown) {
-			const message = err instanceof Error ? err.message : 'Помилка входу через Google';
-			this.error.set(message);
-			console.error('Redirect result error:', err);
-			return 'needs_action';
-		}
-
-		const alreadyAttemptedRedirect =
-			window.sessionStorage.getItem(NATIVE_REDIRECT_STARTED_KEY) === '1';
-		if (!alreadyAttemptedRedirect) {
-			window.sessionStorage.setItem(NATIVE_REDIRECT_STARTED_KEY, '1');
-			const provider = new GoogleAuthProvider();
-			provider.setCustomParameters({ prompt: 'select_account' });
-			await signInWithRedirect(this._auth, provider);
-			return 'redirected_to_app';
-		}
-
-		return 'needs_action';
-	}
-
-	/**
-	 * Fallback inside external Chrome Custom Tab if redirect storage was partitioned:
-	 * signs in via Google popup on click and forwards the OAuth credential back to the app.
+	 * Runs inside the external system browser on /login?nativeAuth=1:
+	 * signs in via Google popup on user gesture (avoiding cross-origin redirect storage partitioning)
+	 * and forwards the Google OAuth credential back to the native app via deep link.
 	 */
 	public async completeExternalGooglePopup(): Promise<void> {
 		if (!isPlatformBrowser(this._platformId) || !this._auth) {
 			return;
 		}
 		this.error.set(null);
+		this.successMessage.set(null);
 
 		try {
 			const provider = new GoogleAuthProvider();
@@ -309,9 +262,6 @@ export class AuthService {
 		if (oauthCred.accessToken) {
 			params.set('accessToken', oauthCred.accessToken);
 		}
-
-		window.sessionStorage.removeItem(NATIVE_AUTH_FLAG_KEY);
-		window.sessionStorage.removeItem(NATIVE_REDIRECT_STARTED_KEY);
 
 		const deepLink = `${APP_AUTH_CALLBACK_URL}#${params.toString()}`;
 		this.nativeAuthRedirectUrl.set(deepLink);
