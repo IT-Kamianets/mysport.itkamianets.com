@@ -9,6 +9,10 @@ import {
 	calculateBmi,
 } from '../../core/services/athlete-profile.service';
 import { AuthService } from '../../core/services/auth.service';
+import {
+	CloudSyncService,
+	SYNC_META_STORAGE_KEY,
+} from '../../core/services/cloud-sync.service';
 import { estimateOneRepMax } from '../training/training-evaluator';
 import {
 	EXERCISE_CATALOG,
@@ -27,6 +31,7 @@ import {
 })
 export class SettingsComponent {
 	protected readonly authService = inject(AuthService);
+	protected readonly cloudSyncService = inject(CloudSyncService);
 	protected readonly athleteProfileService = inject(AthleteProfileService);
 	private readonly _themeService = inject(ThemeService);
 	private readonly _languageService = inject(LanguageService);
@@ -147,6 +152,15 @@ export class SettingsComponent {
 		);
 	}
 
+	protected async syncNow(): Promise<void> {
+		await this.cloudSyncService.syncNow();
+		if (!this.cloudSyncService.error()) {
+			this._showStatus(
+				this.isEn() ? 'Cloud sync complete.' : 'Синхронізацію з хмарою виконано.',
+			);
+		}
+	}
+
 	protected clearLocalCache(): void {
 		if (!isPlatformBrowser(this._platformId)) {
 			return;
@@ -157,6 +171,7 @@ export class SettingsComponent {
 				'app-language',
 				'mysport_athlete_profile_v1',
 				'mysport_workouts_v1',
+				SYNC_META_STORAGE_KEY,
 			];
 			for (let i = window.localStorage.length - 1; i >= 0; i--) {
 				const k = window.localStorage.key(i);

@@ -25,8 +25,10 @@ export interface SportRankProgress {
 @Service()
 export class WorkoutHistoryService {
 	private readonly _platformId = inject(PLATFORM_ID);
+	private readonly _pendingDeletedIds = new Set<string>();
 
 	readonly workouts = signal<SavedWorkout[]>(this._load());
+	readonly localRevision = signal(0);
 
 	readonly totalWorkouts = computed(() => this.workouts().length);
 
@@ -63,17 +65,31 @@ export class WorkoutHistoryService {
 	});
 
 	addWorkout(workout: SavedWorkout): void {
-		const updated = [workout, ...this.workouts()].sort((a, b) =>
-			b.date.localeCompare(a.date),
-		);
+		this._pendingDeletedIds.delete(workout.id);
+		const updated = normalizeWorkouts([workout, ...this.workouts().filter((w) => w.id !== workout.id)]);
 		this.workouts.set(updated);
 		this._persist(updated);
+		this.localRevision.update((rev) => rev + 1);
 	}
 
 	deleteWorkout(id: string): void {
+		this._pendingDeletedIds.add(id);
 		const updated = this.workouts().filter((w) => w.id !== id);
 		this.workouts.set(updated);
 		this._persist(updated);
+		this.localRevision.update((rev) => rev + 1);
+	}
+
+	consumePendingDeletedIds(): string[] {
+		const ids = [...this._pendingDeletedIds];
+		this._pendingDeletedIds.clear();
+		return ids;
+	}
+
+	applySyncedWorkouts(workouts: unknown): void {
+		const normalized = normalizeWorkouts(workouts);
+		this.workouts.set(normalized);
+		this._persist(normalized);
 	}
 
 	computeRanks(bodyWeightKg: number): SportRankProgress[] {
@@ -147,8 +163,7 @@ export class WorkoutHistoryService {
 		try {
 			const raw = window.localStorage.getItem(STORAGE_KEY);
 			if (!raw) return [];
-			const parsed = JSON.parse(raw);
-			return Array.isArray(parsed) ? (parsed as SavedWorkout[]) : [];
+			return normalizeWorkouts(JSON.parse(raw));
 		} catch {
 			return [];
 		}
@@ -236,4 +251,40 @@ function _formatUtcDate(utcMs: number): string {
 	const m = String(date.getUTCMonth() + 1).padStart(2, '0');
 	const d = String(date.getUTCDate()).padStart(2, '0');
 	return `${y}-${m}-${d}`;
+}
+
+export function normalizeWorkouts(raw: unknown): SavedWorkout[] {
+	if (!Array.isArray(raw)) {
+		return [];
+	}
+
+	const byId = new Map<string, SavedWorkout>();
+	for (const item of raw) {
+		if (!item || typeof item !== 'object') continue;
+		const w = item as Partial<SavedWorkout>;
+		if (typeof w.id !== 'string' || !w.id || typeof w.date !== 'string' || !Array.isArray(w.exercises)) {
+			continue;
+		}
+		byId.set(w.id, {
+			id: w.id,
+			date: w.date,
+			exercises: w.exercises.map((ex) => ({
+				uid: String(ex.uid ?? `${ex.exerciseId}-${w.id}`),
+				exerciseId: String(ex.exerciseId ?? ''),
+				weight: Math.max(0, Number(ex.weight) || 0),
+				reps: Math.max(1, Math.round(Number(ex.reps) || 1)),
+				sets: Math.max(1, Math.round(Number(ex.sets) || 1)),
+			})),
+			score: Number(w.score) || 0,
+			level: w.level === 'good' || w.level === 'warning' || w.level === 'bad' ? w.level : 'good',
+			totalVolumeKg: Math.max(0, Number(w.totalVolumeKg) || 0),
+			totalSets: Math.max(0, Math.round(Number(w.totalSets) || 0)),
+			createdAt: typeof w.createdAt === 'string' && w.createdAt ? w.createdAt : `${w.date}T00:00:00.000Z`,
+		});
+	}
+
+	return [...byId.values()].sort((a, b) => {
+		const dateCmp = b.date.localeCompare(a.date);
+		return dateCmp !== 0 ? dateCmp : b.createdAt.localeCompare(a.createdAt);
+	});
 }

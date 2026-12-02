@@ -14,45 +14,99 @@ const STORAGE_KEY = 'mysport_athlete_profile_v1';
 const DEFAULT_BODY_WEIGHT_KG = 75;
 const DEFAULT_HEIGHT_CM = 175;
 
+export function createDefaultAthleteProfile(): AthleteProfile {
+	return {
+		bodyWeightKg: DEFAULT_BODY_WEIGHT_KG,
+		heightCm: DEFAULT_HEIGHT_CM,
+		supplements: [],
+		abilities: buildScaledAbilities(DEFAULT_BODY_WEIGHT_KG, DEFAULT_HEIGHT_CM),
+	};
+}
+
+export function normalizeAthleteProfile(
+	raw: Partial<AthleteProfile> | null | undefined,
+): AthleteProfile {
+	if (!raw || typeof raw !== 'object') {
+		return createDefaultAthleteProfile();
+	}
+
+	const bodyWeightKg = _clampNumber(
+		Number(raw.bodyWeightKg),
+		35,
+		250,
+		DEFAULT_BODY_WEIGHT_KG,
+	);
+	const heightCm = _clampNumber(
+		Number(raw.heightCm),
+		120,
+		240,
+		DEFAULT_HEIGHT_CM,
+	);
+	const baseAbilities = buildScaledAbilities(bodyWeightKg, heightCm);
+
+	const mergedAbilities: Record<string, ExerciseAbility> = { ...baseAbilities };
+	if (raw.abilities && typeof raw.abilities === 'object') {
+		for (const def of EXERCISE_CATALOG) {
+			const stored = raw.abilities[def.id];
+			if (stored && typeof stored === 'object') {
+				mergedAbilities[def.id] = {
+					weight: Math.max(0, Number(stored.weight) || 0),
+					reps: Math.max(1, Math.round(Number(stored.reps) || def.defaultReps)),
+					sets: Math.max(1, Math.round(Number(stored.sets) || def.defaultSets)),
+				};
+			}
+		}
+	}
+
+	const supplements = Array.isArray(raw.supplements)
+		? [...new Set(raw.supplements)].filter(
+				(id): id is SupplementId =>
+					typeof id === 'string' && id in SUPPLEMENTS_MAP,
+			)
+		: [];
+
+	return {
+		bodyWeightKg,
+		heightCm,
+		supplements,
+		abilities: mergedAbilities,
+	};
+}
+
 @Service()
 export class AthleteProfileService {
 	private readonly _platformId = inject(PLATFORM_ID);
 
 	readonly profile = signal<AthleteProfile>(this._loadInitialProfile());
+	readonly localRevision = signal(0);
 
 	updateBodyMetrics(bodyWeightKg: number, heightCm: number): void {
 		const safeWeight = _clampNumber(bodyWeightKg, 35, 250, DEFAULT_BODY_WEIGHT_KG);
 		const safeHeight = _clampNumber(heightCm, 120, 240, DEFAULT_HEIGHT_CM);
 
-		this.profile.update((current) => {
-			const updated: AthleteProfile = {
-				...current,
-				bodyWeightKg: safeWeight,
-				heightCm: safeHeight,
-			};
-			this._persist(updated);
-			return updated;
-		});
+		this._commitLocalUpdate((current) => ({
+			...current,
+			bodyWeightKg: safeWeight,
+			heightCm: safeHeight,
+		}));
 	}
 
 	toggleSupplement(supplementId: SupplementId): void {
-		this.profile.update((current) => {
+		this._commitLocalUpdate((current) => {
 			const exists = current.supplements.includes(supplementId);
 			const nextSupplements = exists
 				? current.supplements.filter((id) => id !== supplementId)
 				: [...current.supplements, supplementId];
 
-			const updated: AthleteProfile = {
+			return {
 				...current,
 				supplements: nextSupplements,
 			};
-			this._persist(updated);
-			return updated;
 		});
 	}
 
 	updateAbility(exerciseId: string, patch: Partial<ExerciseAbility>): void {
-		this.profile.update((current) => {
+		this._commitLocalUpdate((current) => {
 			const existing =
 				current.abilities[exerciseId] ??
 				this._defaultAbilityFor(
@@ -75,15 +129,13 @@ export class AthleteProfileService {
 						: existing.sets,
 			};
 
-			const updated: AthleteProfile = {
+			return {
 				...current,
 				abilities: {
 					...current.abilities,
 					[exerciseId]: nextAbility,
 				},
 			};
-			this._persist(updated);
-			return updated;
 		});
 	}
 
@@ -100,88 +152,45 @@ export class AthleteProfileService {
 	}
 
 	recalculateAbilitiesFromBody(): void {
-		this.profile.update((current) => {
-			const updated: AthleteProfile = {
-				...current,
-				abilities: buildScaledAbilities(current.bodyWeightKg, current.heightCm),
-			};
-			this._persist(updated);
-			return updated;
-		});
+		this._commitLocalUpdate((current) => ({
+			...current,
+			abilities: buildScaledAbilities(current.bodyWeightKg, current.heightCm),
+		}));
 	}
 
 	resetDefaults(): void {
-		const fresh: AthleteProfile = {
-			bodyWeightKg: DEFAULT_BODY_WEIGHT_KG,
-			heightCm: DEFAULT_HEIGHT_CM,
-			supplements: [],
-			abilities: buildScaledAbilities(DEFAULT_BODY_WEIGHT_KG, DEFAULT_HEIGHT_CM),
-		};
-		this.profile.set(fresh);
-		this._persist(fresh);
+		this._commitLocalUpdate(() => createDefaultAthleteProfile());
+	}
+
+	applySyncedProfile(profile: Partial<AthleteProfile> | null | undefined): void {
+		const normalized = normalizeAthleteProfile(profile);
+		this.profile.set(normalized);
+		this._persist(normalized);
+	}
+
+	private _commitLocalUpdate(updater: (current: AthleteProfile) => AthleteProfile): void {
+		this.profile.update((current) => {
+			const updated = updater(current);
+			this._persist(updated);
+			return updated;
+		});
+		this.localRevision.update((rev) => rev + 1);
 	}
 
 	private _loadInitialProfile(): AthleteProfile {
-		const defaults: AthleteProfile = {
-			bodyWeightKg: DEFAULT_BODY_WEIGHT_KG,
-			heightCm: DEFAULT_HEIGHT_CM,
-			supplements: [],
-			abilities: buildScaledAbilities(DEFAULT_BODY_WEIGHT_KG, DEFAULT_HEIGHT_CM),
-		};
-
 		if (!isPlatformBrowser(this._platformId)) {
-			return defaults;
+			return createDefaultAthleteProfile();
 		}
 
 		try {
 			const raw = window.localStorage.getItem(STORAGE_KEY);
 			if (!raw) {
-				return defaults;
+				return createDefaultAthleteProfile();
 			}
 			const parsed = JSON.parse(raw) as Partial<AthleteProfile>;
-			const bodyWeightKg = _clampNumber(
-				Number(parsed.bodyWeightKg),
-				35,
-				250,
-				DEFAULT_BODY_WEIGHT_KG,
-			);
-			const heightCm = _clampNumber(
-				Number(parsed.heightCm),
-				120,
-				240,
-				DEFAULT_HEIGHT_CM,
-			);
-			const baseAbilities = buildScaledAbilities(bodyWeightKg, heightCm);
-
-			const mergedAbilities: Record<string, ExerciseAbility> = { ...baseAbilities };
-			if (parsed.abilities && typeof parsed.abilities === 'object') {
-				for (const def of EXERCISE_CATALOG) {
-					const stored = parsed.abilities[def.id];
-					if (stored && typeof stored === 'object') {
-						mergedAbilities[def.id] = {
-							weight: Math.max(0, Number(stored.weight) || 0),
-							reps: Math.max(1, Math.round(Number(stored.reps) || def.defaultReps)),
-							sets: Math.max(1, Math.round(Number(stored.sets) || def.defaultSets)),
-						};
-					}
-				}
-			}
-
-			const supplements = Array.isArray(parsed.supplements)
-				? parsed.supplements.filter(
-						(id): id is SupplementId =>
-							typeof id === 'string' && id in SUPPLEMENTS_MAP,
-					)
-				: [];
-
-			return {
-				bodyWeightKg,
-				heightCm,
-				supplements,
-				abilities: mergedAbilities,
-			};
+			return normalizeAthleteProfile(parsed);
 		} catch {
-			return defaults;
+			return createDefaultAthleteProfile();
 		}
 	}
 

@@ -134,6 +134,16 @@
 								<p class="truncate text-xs" style="color: var(--c-text-muted)">
 									{{ user.isAnonymous ? ('ID: ' + user.uid.substring(0, 8) + '...') : user.email }}
 								</p>
+								@if (cloudSyncService.status(); as syncStatus) {
+									<p class="mt-0.5 text-[11px] font-semibold" [style.color]="syncStatus === 'error' ? '#ef4444' : syncStatus === 'synced' ? '#10b981' : 'var(--c-primary)'">
+										@switch (syncStatus) {
+											@case ('syncing') { {{ isEn() ? 'Syncing cloud...' : 'Синхронізація...' }} }
+											@case ('synced') { {{ isEn() ? 'Synced across web & app' : 'Синхронізовано (сайт ↔ додаток)' }} }
+											@case ('offline') { {{ isEn() ? 'Offline — local changes queued' : 'Офлайн — зміни в черзі' }} }
+											@case ('error') { {{ cloudSyncService.error() }} }
+										}
+									</p>
+								}
 							} @else {
 								<p class="text-sm font-semibold" style="color: var(--c-text-strong)">
 									{{ isEn() ? 'Not signed in' : 'Гість (не авторизовано)' }}
@@ -165,6 +175,16 @@
 								{{ 'Вийти' | appTranslate }}
 							</button>
 						} @else if (authService.currentUser()) {
+							<button
+								type="button"
+								(click)="syncNow()"
+								[disabled]="cloudSyncService.status() === 'syncing'"
+								class="theme-interactive inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-btn)] border px-3.5 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)] disabled:opacity-60"
+								style="color: var(--c-primary); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
+							>
+								<span class="material-symbols-outlined text-[15px]">sync</span>
+								<span>{{ isEn() ? 'Sync' : 'Синхронізувати' }}</span>
+							</button>
 							<button
 								type="button"
 								(click)="authService.signOut()"

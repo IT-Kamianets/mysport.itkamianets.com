@@ -46,6 +46,10 @@ export class AuthService {
 	public readonly isAuthenticated = computed(() => this.currentUser() !== null);
 	public readonly isAnonymous = computed(() => this.currentUser()?.isAnonymous ?? false);
 
+	public get firebaseApp(): FirebaseApp | null {
+		return this._app;
+	}
+
 	constructor() {
 		if (isPlatformBrowser(this._platformId)) {
 			this._initFirebase();

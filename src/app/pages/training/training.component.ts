@@ -208,7 +208,7 @@ export class TrainingComponent {
 
 		const assessment = this.workoutAssessment();
 		const workout: SavedWorkout = {
-			id: `w-${Date.now()}`,
+			id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
 			date: this.selectedDate(),
 			exercises: entries.map((item) => ({ ...item })),
 			score: assessment.score,

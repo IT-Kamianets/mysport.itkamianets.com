@@ -4,6 +4,7 @@ import { LanguageService } from '@wawjs/ngx-translate';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
 import { AthleteProfileService } from '../../core/services/athlete-profile.service';
 import { AuthService } from '../../core/services/auth.service';
+import { CloudSyncService } from '../../core/services/cloud-sync.service';
 import { WorkoutHistoryService } from '../../core/services/workout-history.service';
 
 interface StatCard {
@@ -21,6 +22,7 @@ interface StatCard {
 })
 export class ProfileComponent {
 	protected readonly authService = inject(AuthService);
+	protected readonly cloudSyncService = inject(CloudSyncService);
 	private readonly _languageService = inject(LanguageService);
 	private readonly _workoutHistoryService = inject(WorkoutHistoryService);
 	private readonly _athleteProfileService = inject(AthleteProfileService);
@@ -95,5 +97,9 @@ export class ProfileComponent {
 		} finally {
 			this.isLinking.set(false);
 		}
+	}
+
+	protected async handleManualSync(): Promise<void> {
+		await this.cloudSyncService.syncNow();
 	}
 }

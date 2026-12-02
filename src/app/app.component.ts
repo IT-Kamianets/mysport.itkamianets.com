@@ -5,6 +5,7 @@ import { CanonicalService } from '@wawjs/ngx-default';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { ThemeService } from '@wawjs/ngx-ui';
 import { environment, type AppLanguage } from '../environments/environment';
+import { CloudSyncService } from './core/services/cloud-sync.service';
 import { SidebarComponent } from './layouts/sidebar/sidebar.component';
 
 @Component({
@@ -21,6 +22,7 @@ import { SidebarComponent } from './layouts/sidebar/sidebar.component';
 })
 export class App {
 	private readonly _canonicalService = inject(CanonicalService);
+	private readonly _cloudSyncService = inject(CloudSyncService);
 	private readonly _document = inject(DOCUMENT);
 	private readonly _languageService = inject(LanguageService);
 	private readonly _themeService = inject(ThemeService);
