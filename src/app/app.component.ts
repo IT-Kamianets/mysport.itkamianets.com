@@ -11,10 +11,10 @@ import { SidebarComponent } from './layouts/sidebar/sidebar.component';
 	selector: 'app-root',
 	imports: [RouterOutlet, SidebarComponent],
 	template: `
-		<div class="flex min-h-screen">
+		<div class="flex min-h-screen flex-col lg:flex-row">
 			<app-sidebar />
-			<!-- offset for sidebar: 4rem narrow / 14rem wide -->
-			<main class="flex-1 pl-16 lg:pl-56">
+			<!-- Mobile: top header (3.5rem) + bottom nav (4.25rem). Desktop: left sidebar (14rem) -->
+			<main class="min-w-0 flex-1 pt-14 pb-20 lg:pt-0 lg:pb-0 lg:pl-56">
 				<router-outlet />
 			</main>
 		</div>

@@ -1,5 +1,5 @@
 <div class="min-h-screen" style="background: var(--c-bg-primary)">
-	<div class="mx-auto max-w-[var(--container)] px-4 py-14 sm:px-6">
+	<div class="mx-auto max-w-[var(--container)] px-4 py-6 sm:px-6 sm:py-14">
 
 		<!-- Feedback messages -->
 		@if (authService.successMessage(); as msg) {
@@ -15,7 +15,7 @@
 
 		<!-- Profile header card -->
 		<div
-			class="relative overflow-hidden rounded-[calc(var(--radius-card)*2)] border-2 border-[var(--c-border)] p-8 shadow-[var(--shadow-md)] sm:p-10"
+			class="relative overflow-hidden rounded-[calc(var(--radius-card)*2)] border-2 border-[var(--c-border)] p-5 shadow-[var(--shadow-md)] sm:p-10"
 			style="background: var(--c-bg-secondary)"
 		>
 			<div class="absolute inset-x-0 top-0 h-1.5" style="background: var(--c-primary)"></div>
@@ -26,11 +26,11 @@
 				style="background: var(--c-primary)"
 			></div>
 
-			<div class="relative flex flex-wrap items-center justify-between gap-6">
-				<div class="flex flex-wrap items-center gap-6">
+			<div class="relative flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-6">
+				<div class="flex items-center gap-4 sm:gap-6">
 					<!-- Avatar -->
 					<div
-						class="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--c-primary)] shadow-lg"
+						class="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--c-primary)] shadow-lg sm:h-24 sm:w-24"
 						style="background: var(--c-bg-tertiary)"
 					>
 						@if (authService.currentUser()?.photoURL; as photo) {
@@ -41,13 +41,13 @@
 								referrerpolicy="no-referrer"
 							/>
 						} @else if (authService.isAnonymous()) {
-							<span class="material-symbols-outlined text-[44px]" style="color: var(--c-primary)">visibility_off</span>
+							<span class="material-symbols-outlined text-[32px] sm:text-[44px]" style="color: var(--c-primary)">visibility_off</span>
 						} @else {
-							<span class="material-symbols-outlined text-[44px]" style="color: var(--c-primary)">person</span>
+							<span class="material-symbols-outlined text-[32px] sm:text-[44px]" style="color: var(--c-primary)">person</span>
 						}
 					</div>
 
-					<div>
+					<div class="min-w-0">
 						<div
 							class="inline-flex items-center gap-2 rounded-full border-2 border-[var(--c-border)] bg-[var(--c-bg-tertiary)] px-3 py-1 text-xs font-bold tracking-widest uppercase"
 							style="color: var(--c-primary)"
@@ -60,14 +60,14 @@
 						</div>
 
 						@if (authService.currentUser(); as user) {
-							<h1 class="mt-2 text-3xl font-black tracking-tight sm:text-4xl" style="color: var(--c-text-strong)">
+							<h1 class="mt-2 truncate text-2xl font-black tracking-tight sm:text-4xl" style="color: var(--c-text-strong)">
 								@if (user.isAnonymous) {
 									{{ 'Гість' | appTranslate }} #{{ user.uid.substring(0, 6) }}
 								} @else {
 									{{ user.displayName || ('Користувач' | appTranslate) }}
 								}
 							</h1>
-							<p class="mt-1 text-sm font-medium" style="color: var(--c-text-muted)">
+							<p class="mt-1 truncate text-xs font-medium sm:text-sm" style="color: var(--c-text-muted)">
 								@if (user.isAnonymous) {
 									ID: {{ user.uid }}
 								} @else {
@@ -75,10 +75,10 @@
 								}
 							</p>
 						} @else {
-							<h1 class="mt-2 text-3xl font-black tracking-tight sm:text-4xl" style="color: var(--c-text-strong)">
+							<h1 class="mt-2 text-2xl font-black tracking-tight sm:text-4xl" style="color: var(--c-text-strong)">
 								{{ 'Гість' | appTranslate }}
 							</h1>
-							<p class="mt-1 text-sm font-medium" style="color: var(--c-text-muted)">
+							<p class="mt-1 text-xs font-medium sm:text-sm" style="color: var(--c-text-muted)">
 								{{ 'Увійти' | appTranslate }}
 							</p>
 						}
@@ -86,7 +86,7 @@
 				</div>
 
 				<!-- Actions -->
-				<div class="flex flex-wrap items-center gap-3">
+				<div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
 					@if (authService.isAnonymous()) {
 						<button
 							type="button"

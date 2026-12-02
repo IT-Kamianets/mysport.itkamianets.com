@@ -9,7 +9,7 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 	selector: 'app-orm',
 	imports: [FormsModule, DecimalPipe, AppTranslatePipe],
 	template: `
-		<div class="mx-auto max-w-2xl space-y-6 px-4 py-8">
+		<div class="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:space-y-6 sm:py-8">
 			<!-- Header -->
 			<div class="border-b-2 border-[var(--c-border)] pb-4">
 				<h1 class="text-2xl font-black tracking-tight" style="color: var(--c-text-strong)">
@@ -23,17 +23,17 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 			<!-- Card: Inputs -->
 			<div class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] bg-[var(--c-bg-secondary)]">
 				<div class="h-1.5" style="background: var(--c-primary)"></div>
-				<div class="space-y-5 p-5">
+				<div class="space-y-5 p-4 sm:p-5">
 
 					<!-- Exercise selector (keeps weight & reps unchanged when switching) -->
 					<div>
 						<p class="mb-2 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
 							{{ 'Швидкий вибір' | appTranslate }}
 						</p>
-						<div class="flex flex-wrap gap-2">
+						<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
 							@for (exercise of exercises; track exercise) {
 								<button
-									class="theme-interactive rounded-full border-2 px-3.5 py-1.5 text-sm font-semibold transition-all"
+									class="theme-interactive min-h-10 rounded-full border-2 px-3.5 py-1.5 text-xs font-semibold transition-all sm:text-sm"
 									[style.borderColor]="selectedExercise() === exercise ? 'var(--c-primary)' : 'var(--c-border)'"
 									[style.background]="selectedExercise() === exercise ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
 									[style.color]="selectedExercise() === exercise ? '#fff' : 'var(--c-text)'"
@@ -45,7 +45,7 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 					</div>
 
 					<!-- Weight & Reps inputs -->
-					<div class="grid grid-cols-2 gap-4">
+					<div class="grid grid-cols-2 gap-3 sm:gap-4">
 						<div>
 							<label class="mb-1 block text-xs font-semibold" style="color: var(--c-text-muted)">
 								{{ 'Вага' | appTranslate }} (кг)
@@ -54,9 +54,10 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 								[ngModel]="weight()"
 								(ngModelChange)="updateWeight($event)"
 								type="number"
+								inputmode="decimal"
 								min="1"
 								max="500"
-								class="w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 py-2 text-lg font-bold outline-none focus:border-[color:var(--c-primary)]"
+								class="h-12 w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-lg font-bold outline-none focus:border-[color:var(--c-primary)]"
 								style="color: var(--c-text-strong)"
 							/>
 						</div>
@@ -68,9 +69,10 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 								[ngModel]="reps()"
 								(ngModelChange)="updateReps($event)"
 								type="number"
+								inputmode="numeric"
 								min="1"
 								max="36"
-								class="w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 py-2 text-lg font-bold outline-none focus:border-[color:var(--c-primary)]"
+								class="h-12 w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-lg font-bold outline-none focus:border-[color:var(--c-primary)]"
 								style="color: var(--c-text-strong)"
 							/>
 						</div>
@@ -81,10 +83,10 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 						<p class="mb-2 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
 							{{ 'Формула' | appTranslate }}
 						</p>
-						<div class="flex flex-wrap gap-2">
+						<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
 							@for (f of formulaOptions; track f.value) {
 								<button
-									class="theme-interactive rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all"
+									class="theme-interactive min-h-10 rounded-full border-2 px-4 py-1.5 text-xs font-semibold transition-all sm:text-sm"
 									[style.borderColor]="formula() === f.value ? 'var(--c-primary)' : 'var(--c-border)'"
 									[style.background]="formula() === f.value ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
 									[style.color]="formula() === f.value ? '#fff' : 'var(--c-text)'"
@@ -106,7 +108,7 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 				<p class="mb-1 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
 					{{ 'Одноповторний максимум' | appTranslate }} · {{ selectedExercise() | appTranslate }} ({{ currentFormulaLabel() }})
 				</p>
-				<p class="text-5xl font-black" style="color: var(--c-primary)">
+				<p class="text-4xl font-black sm:text-5xl" style="color: var(--c-primary)">
 					{{ orm1rm() | number: '1.1-1' }} кг
 				</p>
 			</div>

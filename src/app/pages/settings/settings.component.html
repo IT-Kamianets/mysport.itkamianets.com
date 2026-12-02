@@ -1,4 +1,4 @@
-<div class="min-h-screen py-10 sm:py-12" style="background: var(--c-bg-primary)">
+<div class="min-h-screen py-6 sm:py-12" style="background: var(--c-bg-primary)">
 	<div class="mx-auto max-w-4xl space-y-6 px-4 sm:px-6">
 
 		<!-- Minimalist Header -->
@@ -220,12 +220,13 @@
 					</label>
 					<input
 						type="number"
+						inputmode="decimal"
 						min="35"
 						max="250"
 						step="0.5"
 						[value]="athleteProfile().bodyWeightKg"
 						(input)="updateBodyWeight($event)"
-						class="h-10 w-full rounded-[var(--radius-btn)] border px-3 text-sm font-semibold outline-none focus:border-[color:var(--c-primary)]"
+						class="h-11 w-full rounded-[var(--radius-btn)] border px-3 text-sm font-semibold outline-none focus:border-[color:var(--c-primary)] sm:h-10"
 						style="background: var(--c-bg-primary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
 					/>
 				</div>
@@ -236,12 +237,13 @@
 					</label>
 					<input
 						type="number"
+						inputmode="numeric"
 						min="120"
 						max="240"
 						step="1"
 						[value]="athleteProfile().heightCm"
 						(input)="updateHeight($event)"
-						class="h-10 w-full rounded-[var(--radius-btn)] border px-3 text-sm font-semibold outline-none focus:border-[color:var(--c-primary)]"
+						class="h-11 w-full rounded-[var(--radius-btn)] border px-3 text-sm font-semibold outline-none focus:border-[color:var(--c-primary)] sm:h-10"
 						style="background: var(--c-bg-primary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
 					/>
 				</div>
@@ -249,7 +251,7 @@
 				<button
 					type="button"
 					(click)="recalculateAbilities()"
-					class="theme-interactive inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[var(--radius-btn)] border px-3 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)]"
+					class="theme-interactive inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[var(--radius-btn)] border px-3 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)] sm:h-10"
 					style="background: var(--c-bg-primary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
 				>
 					<span class="material-symbols-outlined text-[16px]" style="color: var(--c-primary)">calculate</span>
@@ -311,13 +313,13 @@
 				</p>
 			</div>
 
-			<!-- Muscle filter -->
-			<div class="flex flex-wrap gap-1.5">
+			<!-- Muscle filter (horizontal swipe on mobile) -->
+			<div class="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
 				@for (group of muscleGroups; track group) {
 					<button
 						type="button"
 						(click)="selectedMuscleGroup.set(group)"
-						class="theme-interactive rounded-full border px-3 py-1 text-xs font-semibold"
+						class="theme-interactive shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold sm:py-1"
 						[style.borderColor]="selectedMuscleGroup() === group ? 'var(--c-primary)' : 'color-mix(in srgb, var(--c-border) 35%, transparent)'"
 						[style.background]="selectedMuscleGroup() === group ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
 						[style.color]="selectedMuscleGroup() === group ? '#ffffff' : 'var(--c-text)'"
@@ -340,8 +342,8 @@
 				</div>
 			</div>
 
-			<!-- Exercise rows -->
-			<div class="max-h-[26rem] space-y-2 overflow-y-auto pr-1">
+			<!-- Exercise rows (natural scroll on mobile, compact box on desktop) -->
+			<div class="space-y-2 sm:max-h-[26rem] sm:overflow-y-auto sm:pr-1">
 				@for (item of abilityRows(); track item.def.id) {
 					<div
 						class="flex flex-col gap-3 rounded-[var(--radius-btn)] border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
@@ -364,12 +366,13 @@
 								</label>
 								<input
 									type="number"
+									inputmode="decimal"
 									min="0"
 									max="500"
 									step="2.5"
 									[value]="item.ability.weight"
 									(input)="updateExerciseAbility(item.def.id, 'weight', $event)"
-									class="h-9 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)]"
+									class="h-11 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)] sm:h-9"
 									style="background: var(--c-bg-secondary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 35%, transparent)"
 								/>
 							</div>
@@ -379,11 +382,12 @@
 								</label>
 								<input
 									type="number"
+									inputmode="numeric"
 									min="1"
 									max="100"
 									[value]="item.ability.reps"
 									(input)="updateExerciseAbility(item.def.id, 'reps', $event)"
-									class="h-9 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)]"
+									class="h-11 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)] sm:h-9"
 									style="background: var(--c-bg-secondary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 35%, transparent)"
 								/>
 							</div>
@@ -393,11 +397,12 @@
 								</label>
 								<input
 									type="number"
+									inputmode="numeric"
 									min="1"
 									max="20"
 									[value]="item.ability.sets"
 									(input)="updateExerciseAbility(item.def.id, 'sets', $event)"
-									class="h-9 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)]"
+									class="h-11 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)] sm:h-9"
 									style="background: var(--c-bg-secondary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 35%, transparent)"
 								/>
 							</div>

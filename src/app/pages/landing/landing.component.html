@@ -10,7 +10,7 @@
 			style="background: var(--c-primary)"
 		></div>
 
-		<div class="relative mx-auto max-w-[var(--container)] px-4 py-20 sm:px-6 sm:py-28">
+		<div class="relative mx-auto max-w-[var(--container)] px-4 py-12 sm:px-6 sm:py-24 lg:py-28">
 			<div
 				class="inline-flex items-center gap-2 rounded-full border-2 border-[var(--c-primary)] bg-[var(--c-bg-tertiary)] px-4 py-1.5 text-xs font-bold tracking-widest uppercase text-[var(--c-primary)]"
 			>
@@ -22,20 +22,20 @@
 			</div>
 
 			<h1
-				class="mt-5 text-5xl font-black tracking-tight sm:text-7xl"
+				class="mt-4 text-3xl font-black tracking-tight sm:mt-5 sm:text-6xl lg:text-7xl"
 				style="color: var(--c-text-strong)"
 			>
 				{{ 'Твій спорт — наша платформа' | appTranslate }}
 			</h1>
 
-			<p class="mt-5 max-w-xl text-lg leading-relaxed" style="color: var(--c-text-muted)">
+			<p class="mt-4 max-w-xl text-base leading-relaxed sm:mt-5 sm:text-lg" style="color: var(--c-text-muted)">
 				{{ 'Плануй та відстежуй свої тренування у зручному форматі.' | appTranslate }}
 			</p>
 
-			<div class="mt-8 flex flex-wrap gap-4">
+			<div class="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-4">
 				<a
 					routerLink="/training"
-					class="theme-interactive theme-focus inline-flex h-12 items-center gap-2 rounded-[var(--radius-btn)] px-8 text-sm font-bold text-white shadow-[var(--shadow-md)] transition-all"
+					class="theme-interactive theme-focus inline-flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-btn)] px-8 text-sm font-bold text-white shadow-[var(--shadow-md)] transition-all sm:w-auto"
 					style="background: var(--c-primary); box-shadow: 0 4px 20px color-mix(in srgb, var(--c-primary) 50%, transparent)"
 				>
 					<span>{{ 'Почати' | appTranslate }}</span>
@@ -43,7 +43,7 @@
 				</a>
 				<a
 					routerLink="/settings"
-					class="theme-interactive theme-focus inline-flex h-12 items-center rounded-[var(--radius-btn)] border-2 border-[var(--c-primary)] bg-transparent px-8 text-sm font-bold"
+					class="theme-interactive theme-focus inline-flex h-12 w-full items-center justify-center rounded-[var(--radius-btn)] border-2 border-[var(--c-primary)] bg-transparent px-8 text-sm font-bold sm:w-auto"
 					style="color: var(--c-primary)"
 				>
 					<span>{{ 'Дізнатися більше' | appTranslate }}</span>
@@ -53,9 +53,9 @@
 	</section>
 
 	<!-- Feature cards -->
-	<section class="mx-auto max-w-[var(--container)] px-4 py-16 sm:px-6">
+	<section class="mx-auto max-w-[var(--container)] px-4 py-10 sm:px-6 sm:py-16">
 		<h2
-			class="mb-10 text-center text-3xl font-black tracking-tight"
+			class="mb-6 text-center text-2xl font-black tracking-tight sm:mb-10 sm:text-3xl"
 			style="color: var(--c-text-strong)"
 		>
 			{{ 'Чому MySport?' | appTranslate }}
