@@ -1,22 +1,15 @@
-import { Component, computed, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { Component, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
 
 type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 
-interface Preset {
-	name: string;
-	weight: number;
-	reps: number;
-}
-
 @Component({
 	selector: 'app-orm',
-	standalone: true,
 	imports: [FormsModule, DecimalPipe, AppTranslatePipe],
 	template: `
-		<div class="mx-auto max-w-2xl px-4 py-8 space-y-6">
+		<div class="mx-auto max-w-2xl space-y-6 px-4 py-8">
 			<!-- Header -->
 			<div class="border-b-2 border-[var(--c-border)] pb-4">
 				<h1 class="text-2xl font-black tracking-tight" style="color: var(--c-text-strong)">
@@ -28,25 +21,25 @@ interface Preset {
 			</div>
 
 			<!-- Card: Inputs -->
-			<div class="rounded-[var(--radius-card)] border-2 border-[var(--c-border)] bg-[var(--c-bg-secondary)] overflow-hidden">
+			<div class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] bg-[var(--c-bg-secondary)]">
 				<div class="h-1.5" style="background: var(--c-primary)"></div>
-				<div class="p-5 space-y-5">
+				<div class="space-y-5 p-5">
 
-					<!-- Quick presets -->
+					<!-- Exercise selector (keeps weight & reps unchanged when switching) -->
 					<div>
 						<p class="mb-2 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
 							{{ 'Швидкий вибір' | appTranslate }}
 						</p>
 						<div class="flex flex-wrap gap-2">
-							@for (preset of presets; track preset.name) {
+							@for (exercise of exercises; track exercise) {
 								<button
-									class="rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all"
-									[style.borderColor]="'var(--c-border)'"
-									[style.background]="'var(--c-bg-primary)'"
-									[style.color]="'var(--c-text)'"
-									(click)="applyPreset(preset)"
+									class="theme-interactive rounded-full border-2 px-3.5 py-1.5 text-sm font-semibold transition-all"
+									[style.borderColor]="selectedExercise() === exercise ? 'var(--c-primary)' : 'var(--c-border)'"
+									[style.background]="selectedExercise() === exercise ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
+									[style.color]="selectedExercise() === exercise ? '#fff' : 'var(--c-text)'"
+									(click)="selectExercise(exercise)"
 									type="button"
-								>{{ preset.name }}</button>
+								>{{ exercise | appTranslate }}</button>
 							}
 						</div>
 					</div>
@@ -58,7 +51,8 @@ interface Preset {
 								{{ 'Вага' | appTranslate }} (кг)
 							</label>
 							<input
-								[(ngModel)]="weight"
+								[ngModel]="weight()"
+								(ngModelChange)="updateWeight($event)"
 								type="number"
 								min="1"
 								max="500"
@@ -71,7 +65,8 @@ interface Preset {
 								{{ 'Повторення' | appTranslate }}
 							</label>
 							<input
-								[(ngModel)]="reps"
+								[ngModel]="reps()"
+								(ngModelChange)="updateReps($event)"
 								type="number"
 								min="1"
 								max="36"
@@ -89,7 +84,7 @@ interface Preset {
 						<div class="flex flex-wrap gap-2">
 							@for (f of formulaOptions; track f.value) {
 								<button
-									class="rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all"
+									class="theme-interactive rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all"
 									[style.borderColor]="formula() === f.value ? 'var(--c-primary)' : 'var(--c-border)'"
 									[style.background]="formula() === f.value ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
 									[style.color]="formula() === f.value ? '#fff' : 'var(--c-text)'"
@@ -104,12 +99,12 @@ interface Preset {
 
 			<!-- Result banner -->
 			<div
-				class="rounded-[var(--radius-card)] p-5 text-center border-2"
+				class="rounded-[var(--radius-card)] border-2 p-5 text-center"
 				[style.borderColor]="'var(--c-primary)'"
 				style="background: var(--c-bg-secondary)"
 			>
-				<p class="text-xs font-semibold uppercase tracking-wider mb-1" style="color: var(--c-text-muted)">
-					{{ 'Одноповторний максимум' | appTranslate }} ({{ currentFormulaLabel() }})
+				<p class="mb-1 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
+					{{ 'Одноповторний максимум' | appTranslate }} · {{ selectedExercise() | appTranslate }} ({{ currentFormulaLabel() }})
 				</p>
 				<p class="text-5xl font-black" style="color: var(--c-primary)">
 					{{ orm1rm() | number: '1.1-1' }} кг
@@ -117,7 +112,7 @@ interface Preset {
 			</div>
 
 			<!-- Table: Відсотки від ОПМ -->
-			<div class="rounded-[var(--radius-card)] border-2 border-[var(--c-border)] bg-[var(--c-bg-secondary)] overflow-hidden">
+			<div class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] bg-[var(--c-bg-secondary)]">
 				<div class="h-1.5" style="background: var(--c-primary)"></div>
 				<div class="p-5">
 					<p class="mb-3 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
@@ -158,9 +153,10 @@ interface Preset {
 	`,
 })
 export class OrmComponent {
-	weight = 100;
-	reps = 5;
-	formula = signal<Formula>('epley');
+	readonly weight = signal(100);
+	readonly reps = signal(5);
+	readonly formula = signal<Formula>('epley');
+	readonly selectedExercise = signal<string>('Жим лежачи');
 
 	readonly formulaOptions: { value: Formula; label: string }[] = [
 		{ value: 'epley', label: 'Epley' },
@@ -169,16 +165,16 @@ export class OrmComponent {
 		{ value: 'lombardi', label: 'Lombardi' },
 	];
 
-	readonly presets: Preset[] = [
-		{ name: 'Жим лежачи', weight: 80, reps: 5 },
-		{ name: 'Присідання', weight: 100, reps: 5 },
-		{ name: 'Станова тяга', weight: 120, reps: 3 },
-		{ name: 'Армійський жим', weight: 60, reps: 6 },
+	readonly exercises: string[] = [
+		'Жим лежачи',
+		'Присідання',
+		'Станова тяга',
+		'Армійський жим',
 	];
 
 	readonly orm1rm = computed(() => {
-		const w = this.weight;
-		const r = this.reps;
+		const w = this.weight();
+		const r = this.reps();
 		if (r <= 0 || w <= 0) return 0;
 		switch (this.formula()) {
 			case 'epley':
@@ -206,9 +202,18 @@ export class OrmComponent {
 		}));
 	});
 
-	applyPreset(preset: Preset): void {
-		this.weight = preset.weight;
-		this.reps = preset.reps;
+	selectExercise(exercise: string): void {
+		this.selectedExercise.set(exercise);
+	}
+
+	updateWeight(value: number | string | null): void {
+		const parsed = Number(value);
+		this.weight.set(Number.isFinite(parsed) ? parsed : 0);
+	}
+
+	updateReps(value: number | string | null): void {
+		const parsed = Number(value);
+		this.reps.set(Number.isFinite(parsed) ? parsed : 0);
 	}
 
 	private _approxReps(pct: number): number {
