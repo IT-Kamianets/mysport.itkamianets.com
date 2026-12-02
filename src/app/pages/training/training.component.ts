@@ -1,7 +1,9 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
+import { AthleteProfileService } from '../../core/services/athlete-profile.service';
 import { evaluateExercise, evaluateWorkout } from './training-evaluator';
 import {
 	CalendarDay,
@@ -9,6 +11,7 @@ import {
 	EXERCISE_MAP,
 	ExerciseDefinition,
 	LocalizedText,
+	MUSCLE_GROUPS_ORDER,
 	MUSCLE_GROUP_LABELS,
 	MuscleGroup,
 	QualityLevel,
@@ -20,14 +23,16 @@ const STORAGE_KEY = 'mysport_workouts_v1';
 
 @Component({
 	selector: 'app-training',
-	imports: [AppTranslatePipe],
+	imports: [RouterLink, AppTranslatePipe],
 	templateUrl: './training.component.html',
 })
 export class TrainingComponent {
 	private readonly _languageService = inject(LanguageService);
 	private readonly _platformId = inject(PLATFORM_ID);
+	private readonly _athleteProfileService = inject(AthleteProfileService);
 
 	protected readonly isEn = computed(() => this._languageService.language() === 'en');
+	protected readonly athleteProfile = this._athleteProfileService.profile;
 	protected readonly plannerOpen = signal(false);
 	protected readonly statusMessage = signal<string | null>(null);
 
@@ -37,15 +42,7 @@ export class TrainingComponent {
 	);
 
 	protected readonly selectedGroup = signal<MuscleGroup | 'all'>('all');
-	protected readonly muscleGroups: (MuscleGroup | 'all')[] = [
-		'all',
-		'chest',
-		'back',
-		'legs',
-		'shoulders',
-		'arms',
-		'core',
-	];
+	protected readonly muscleGroups = MUSCLE_GROUPS_ORDER;
 	protected readonly muscleGroupLabels = MUSCLE_GROUP_LABELS;
 
 	protected readonly selectedExercises = signal<WorkoutExerciseEntry[]>([]);
@@ -53,9 +50,20 @@ export class TrainingComponent {
 
 	protected readonly filteredExercises = computed(() => {
 		const group = this.selectedGroup();
-		return group === 'all'
-			? EXERCISE_CATALOG
-			: EXERCISE_CATALOG.filter((ex) => ex.muscleGroup === group);
+		const profile = this.athleteProfile();
+		const list =
+			group === 'all'
+				? EXERCISE_CATALOG
+				: EXERCISE_CATALOG.filter((ex) => ex.muscleGroup === group);
+
+		return list.map((def) => ({
+			def,
+			ability: profile.abilities[def.id] ?? {
+				weight: def.defaultWeight,
+				reps: def.defaultReps,
+				sets: def.defaultSets,
+			},
+		}));
 	});
 
 	protected readonly selectedExerciseIds = computed(
@@ -66,16 +74,17 @@ export class TrainingComponent {
 		() => new Set(this.savedWorkouts().map((workout) => workout.date)),
 	);
 
-	protected readonly evaluatedExercises = computed(() =>
-		this.selectedExercises().map((entry) => ({
+	protected readonly evaluatedExercises = computed(() => {
+		const profile = this.athleteProfile();
+		return this.selectedExercises().map((entry) => ({
 			entry,
 			definition: EXERCISE_MAP[entry.exerciseId],
-			assessment: evaluateExercise(entry),
-		})),
-	);
+			assessment: evaluateExercise(entry, profile),
+		}));
+	});
 
 	protected readonly workoutAssessment = computed(() =>
-		evaluateWorkout(this.selectedExercises()),
+		evaluateWorkout(this.selectedExercises(), this.athleteProfile()),
 	);
 
 	protected readonly weekdayLabels = computed(() =>
@@ -96,7 +105,6 @@ export class TrainingComponent {
 		const month = monthStart.getMonth();
 		const todayStr = this._toDateStr(new Date());
 
-		// Monday-first grid offset (0 = Mon .. 6 = Sun)
 		const firstWeekday = (monthStart.getDay() + 6) % 7;
 		const gridStart = new Date(year, month, 1 - firstWeekday);
 
@@ -140,12 +148,13 @@ export class TrainingComponent {
 	}
 
 	protected addExercise(def: ExerciseDefinition): void {
+		const ability = this._athleteProfileService.getAbility(def.id);
 		const entry: WorkoutExerciseEntry = {
 			uid: `${def.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
 			exerciseId: def.id,
-			weight: def.defaultWeight,
-			reps: def.defaultReps,
-			sets: def.defaultSets,
+			weight: ability.weight,
+			reps: ability.reps,
+			sets: ability.sets,
 		};
 		this.selectedExercises.update((list) => [...list, entry]);
 	}

@@ -1,4 +1,16 @@
-export type MuscleGroup = 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core';
+export type MuscleGroup =
+	| 'chest'
+	| 'lats'
+	| 'mid-back'
+	| 'lower-back'
+	| 'quads'
+	| 'hamstrings'
+	| 'calves'
+	| 'delts'
+	| 'biceps'
+	| 'triceps'
+	| 'brachioradialis'
+	| 'core';
 
 export type ExerciseCategory = 'compound' | 'secondary' | 'isolation' | 'bodyweight';
 
@@ -17,8 +29,19 @@ export interface ExerciseDefinition {
 	defaultWeight: number;
 	defaultReps: number;
 	defaultSets: number;
-	maxSensibleWeight?: number;
 	allowsZeroWeight?: boolean;
+}
+
+export interface ExerciseAbility {
+	weight: number;
+	reps: number;
+	sets: number;
+}
+
+export interface AthleteProfile {
+	bodyWeightKg: number;
+	heightCm: number;
+	abilities: Record<string, ExerciseAbility>;
 }
 
 export interface WorkoutExerciseEntry {
@@ -69,17 +92,40 @@ export interface CalendarDay {
 	isToday: boolean;
 }
 
+export const MUSCLE_GROUPS_ORDER: (MuscleGroup | 'all')[] = [
+	'all',
+	'chest',
+	'lats',
+	'mid-back',
+	'lower-back',
+	'quads',
+	'hamstrings',
+	'calves',
+	'delts',
+	'biceps',
+	'triceps',
+	'brachioradialis',
+	'core',
+];
+
 export const MUSCLE_GROUP_LABELS: Record<MuscleGroup | 'all', LocalizedText> = {
 	all: { ua: 'Усі', en: 'All' },
 	chest: { ua: 'Груди', en: 'Chest' },
-	back: { ua: 'Спина', en: 'Back' },
-	legs: { ua: 'Ноги', en: 'Legs' },
-	shoulders: { ua: 'Плечі', en: 'Shoulders' },
-	arms: { ua: 'Руки', en: 'Arms' },
-	core: { ua: 'Кор', en: 'Core' },
+	lats: { ua: 'Найширші спини', en: 'Lats' },
+	'mid-back': { ua: 'Середина спини / Трапеція', en: 'Mid Back & Traps' },
+	'lower-back': { ua: 'Поперек', en: 'Lower Back' },
+	quads: { ua: 'Квадрицепси', en: 'Quads' },
+	hamstrings: { ua: 'Біцепс стегна / Сідниці', en: 'Hamstrings & Glutes' },
+	calves: { ua: 'Литки', en: 'Calves' },
+	delts: { ua: 'Дельти', en: 'Delts' },
+	biceps: { ua: 'Біцепс', en: 'Biceps' },
+	triceps: { ua: 'Тріцепс', en: 'Triceps' },
+	brachioradialis: { ua: 'Плече-променева', en: 'Brachioradialis' },
+	core: { ua: 'Прес / Кор', en: 'Abs & Core' },
 };
 
 export const EXERCISE_CATALOG: ExerciseDefinition[] = [
+	// Chest
 	{
 		id: 'bench-press',
 		name: { ua: 'Жим штанги лежачи', en: 'Barbell Bench Press' },
@@ -88,7 +134,6 @@ export const EXERCISE_CATALOG: ExerciseDefinition[] = [
 		defaultWeight: 70,
 		defaultReps: 8,
 		defaultSets: 4,
-		maxSensibleWeight: 220,
 	},
 	{
 		id: 'incline-db-press',
@@ -98,7 +143,6 @@ export const EXERCISE_CATALOG: ExerciseDefinition[] = [
 		defaultWeight: 24,
 		defaultReps: 10,
 		defaultSets: 3,
-		maxSensibleWeight: 75,
 	},
 	{
 		id: 'db-flyes',
@@ -108,141 +152,286 @@ export const EXERCISE_CATALOG: ExerciseDefinition[] = [
 		defaultWeight: 14,
 		defaultReps: 12,
 		defaultSets: 3,
-		maxSensibleWeight: 35,
 	},
 	{
 		id: 'dips',
-		name: { ua: 'Віджимання на брусах', en: 'Chest/Tricep Dips' },
+		name: { ua: 'Віджимання на брусах', en: 'Chest / Tricep Dips' },
 		muscleGroup: 'chest',
 		category: 'bodyweight',
 		defaultWeight: 0,
 		defaultReps: 10,
 		defaultSets: 3,
-		maxSensibleWeight: 80,
 		allowsZeroWeight: true,
 	},
-	{
-		id: 'deadlift',
-		name: { ua: 'Станова тяга', en: 'Deadlift' },
-		muscleGroup: 'back',
-		category: 'compound',
-		defaultWeight: 110,
-		defaultReps: 5,
-		defaultSets: 3,
-		maxSensibleWeight: 320,
-	},
+
+	// Lats
 	{
 		id: 'pull-ups',
 		name: { ua: 'Підтягування', en: 'Pull-ups' },
-		muscleGroup: 'back',
+		muscleGroup: 'lats',
 		category: 'bodyweight',
 		defaultWeight: 0,
 		defaultReps: 8,
 		defaultSets: 4,
-		maxSensibleWeight: 60,
 		allowsZeroWeight: true,
-	},
-	{
-		id: 'barbell-row',
-		name: { ua: 'Тяга штанги в нахилі', en: 'Barbell Row' },
-		muscleGroup: 'back',
-		category: 'compound',
-		defaultWeight: 65,
-		defaultReps: 8,
-		defaultSets: 4,
-		maxSensibleWeight: 180,
 	},
 	{
 		id: 'lat-pulldown',
 		name: { ua: 'Тяга верхнього блоку', en: 'Lat Pulldown' },
-		muscleGroup: 'back',
+		muscleGroup: 'lats',
 		category: 'secondary',
 		defaultWeight: 55,
 		defaultReps: 10,
 		defaultSets: 3,
-		maxSensibleWeight: 140,
 	},
 	{
-		id: 'squat',
-		name: { ua: 'Присідання зі штангою', en: 'Barbell Squat' },
-		muscleGroup: 'legs',
-		category: 'compound',
-		defaultWeight: 90,
-		defaultReps: 6,
-		defaultSets: 4,
-		maxSensibleWeight: 280,
-	},
-	{
-		id: 'romanian-deadlift',
-		name: { ua: 'Румунська тяга', en: 'Romanian Deadlift' },
-		muscleGroup: 'legs',
-		category: 'secondary',
-		defaultWeight: 80,
-		defaultReps: 8,
-		defaultSets: 3,
-		maxSensibleWeight: 220,
-	},
-	{
-		id: 'leg-press',
-		name: { ua: 'Жим ногами', en: 'Leg Press' },
-		muscleGroup: 'legs',
-		category: 'secondary',
-		defaultWeight: 140,
-		defaultReps: 10,
-		defaultSets: 3,
-		maxSensibleWeight: 450,
-	},
-	{
-		id: 'lunges',
-		name: { ua: 'Випади з гантелями', en: 'Dumbbell Lunges' },
-		muscleGroup: 'legs',
-		category: 'secondary',
-		defaultWeight: 16,
-		defaultReps: 10,
-		defaultSets: 3,
-		maxSensibleWeight: 60,
-		allowsZeroWeight: true,
-	},
-	{
-		id: 'overhead-press',
-		name: { ua: 'Армійський жим', en: 'Overhead Press' },
-		muscleGroup: 'shoulders',
-		category: 'compound',
-		defaultWeight: 45,
-		defaultReps: 8,
-		defaultSets: 3,
-		maxSensibleWeight: 140,
-	},
-	{
-		id: 'lateral-raises',
-		name: { ua: 'Махи гантелями в сторони', en: 'Lateral Raises' },
-		muscleGroup: 'shoulders',
-		category: 'isolation',
-		defaultWeight: 10,
-		defaultReps: 12,
-		defaultSets: 3,
-		maxSensibleWeight: 25,
-	},
-	{
-		id: 'bicep-curl',
-		name: { ua: 'Підйом штанги на біцепс', en: 'Barbell Bicep Curl' },
-		muscleGroup: 'arms',
-		category: 'isolation',
-		defaultWeight: 30,
-		defaultReps: 10,
-		defaultSets: 3,
-		maxSensibleWeight: 80,
-	},
-	{
-		id: 'tricep-pushdown',
-		name: { ua: 'Розгинання на блоці (трицепс)', en: 'Tricep Pushdown' },
-		muscleGroup: 'arms',
+		id: 'straight-arm-pulldown',
+		name: { ua: 'Пуловер у блоці прямими руками', en: 'Straight-Arm Pulldown' },
+		muscleGroup: 'lats',
 		category: 'isolation',
 		defaultWeight: 25,
 		defaultReps: 12,
 		defaultSets: 3,
-		maxSensibleWeight: 85,
 	},
+
+	// Mid Back & Traps
+	{
+		id: 'barbell-row',
+		name: { ua: 'Тяга штанги в нахилі', en: 'Barbell Row' },
+		muscleGroup: 'mid-back',
+		category: 'compound',
+		defaultWeight: 65,
+		defaultReps: 8,
+		defaultSets: 4,
+	},
+	{
+		id: 'seated-cable-row',
+		name: { ua: 'Тяга горизонтального блоку', en: 'Seated Cable Row' },
+		muscleGroup: 'mid-back',
+		category: 'secondary',
+		defaultWeight: 55,
+		defaultReps: 10,
+		defaultSets: 3,
+	},
+	{
+		id: 'barbell-shrugs',
+		name: { ua: 'Шраги зі штангою', en: 'Barbell Shrugs' },
+		muscleGroup: 'mid-back',
+		category: 'isolation',
+		defaultWeight: 80,
+		defaultReps: 12,
+		defaultSets: 3,
+	},
+
+	// Lower Back
+	{
+		id: 'deadlift',
+		name: { ua: 'Станова тяга', en: 'Deadlift' },
+		muscleGroup: 'lower-back',
+		category: 'compound',
+		defaultWeight: 110,
+		defaultReps: 5,
+		defaultSets: 3,
+	},
+	{
+		id: 'back-extension',
+		name: { ua: 'Гіперекстензія', en: 'Back Extension' },
+		muscleGroup: 'lower-back',
+		category: 'bodyweight',
+		defaultWeight: 10,
+		defaultReps: 12,
+		defaultSets: 3,
+		allowsZeroWeight: true,
+	},
+
+	// Quads
+	{
+		id: 'squat',
+		name: { ua: 'Присідання зі штангою', en: 'Barbell Squat' },
+		muscleGroup: 'quads',
+		category: 'compound',
+		defaultWeight: 90,
+		defaultReps: 6,
+		defaultSets: 4,
+	},
+	{
+		id: 'leg-press',
+		name: { ua: 'Жим ногами', en: 'Leg Press' },
+		muscleGroup: 'quads',
+		category: 'secondary',
+		defaultWeight: 140,
+		defaultReps: 10,
+		defaultSets: 3,
+	},
+	{
+		id: 'lunges',
+		name: { ua: 'Випади з гантелями', en: 'Dumbbell Lunges' },
+		muscleGroup: 'quads',
+		category: 'secondary',
+		defaultWeight: 16,
+		defaultReps: 10,
+		defaultSets: 3,
+		allowsZeroWeight: true,
+	},
+	{
+		id: 'leg-extension',
+		name: { ua: 'Розгинання ніг сидячи', en: 'Leg Extension' },
+		muscleGroup: 'quads',
+		category: 'isolation',
+		defaultWeight: 45,
+		defaultReps: 12,
+		defaultSets: 3,
+	},
+
+	// Hamstrings & Glutes
+	{
+		id: 'romanian-deadlift',
+		name: { ua: 'Румунська тяга', en: 'Romanian Deadlift' },
+		muscleGroup: 'hamstrings',
+		category: 'secondary',
+		defaultWeight: 80,
+		defaultReps: 8,
+		defaultSets: 3,
+	},
+	{
+		id: 'leg-curl',
+		name: { ua: 'Згинання ніг лежачи', en: 'Lying Leg Curl' },
+		muscleGroup: 'hamstrings',
+		category: 'isolation',
+		defaultWeight: 40,
+		defaultReps: 12,
+		defaultSets: 3,
+	},
+	{
+		id: 'hip-thrust',
+		name: { ua: 'Ягідний місток зі штангою', en: 'Barbell Hip Thrust' },
+		muscleGroup: 'hamstrings',
+		category: 'secondary',
+		defaultWeight: 90,
+		defaultReps: 10,
+		defaultSets: 3,
+	},
+
+	// Calves
+	{
+		id: 'calf-raises',
+		name: { ua: 'Підйом на носки стоячи', en: 'Standing Calf Raises' },
+		muscleGroup: 'calves',
+		category: 'isolation',
+		defaultWeight: 60,
+		defaultReps: 15,
+		defaultSets: 4,
+		allowsZeroWeight: true,
+	},
+
+	// Delts
+	{
+		id: 'overhead-press',
+		name: { ua: 'Армійський жим стоячи', en: 'Overhead Press' },
+		muscleGroup: 'delts',
+		category: 'compound',
+		defaultWeight: 45,
+		defaultReps: 8,
+		defaultSets: 3,
+	},
+	{
+		id: 'lateral-raises',
+		name: { ua: 'Махи гантелями в сторони', en: 'Lateral Raises' },
+		muscleGroup: 'delts',
+		category: 'isolation',
+		defaultWeight: 10,
+		defaultReps: 12,
+		defaultSets: 3,
+	},
+	{
+		id: 'rear-delt-fly',
+		name: { ua: 'Зворотні розведення на задню дельту', en: 'Rear Delt Flyes' },
+		muscleGroup: 'delts',
+		category: 'isolation',
+		defaultWeight: 8,
+		defaultReps: 15,
+		defaultSets: 3,
+	},
+
+	// Biceps
+	{
+		id: 'bicep-curl',
+		name: { ua: 'Підйом штанги на біцепс', en: 'Barbell Bicep Curl' },
+		muscleGroup: 'biceps',
+		category: 'isolation',
+		defaultWeight: 30,
+		defaultReps: 10,
+		defaultSets: 3,
+	},
+	{
+		id: 'db-bicep-curl',
+		name: { ua: 'Підйом гантелей на біцепс з супінацією', en: 'Supinated Dumbbell Curl' },
+		muscleGroup: 'biceps',
+		category: 'isolation',
+		defaultWeight: 14,
+		defaultReps: 10,
+		defaultSets: 3,
+	},
+
+	// Triceps
+	{
+		id: 'skull-crushers',
+		name: { ua: 'Французький жим лежачи', en: 'Skull Crushers' },
+		muscleGroup: 'triceps',
+		category: 'isolation',
+		defaultWeight: 25,
+		defaultReps: 10,
+		defaultSets: 3,
+	},
+	{
+		id: 'tricep-pushdown',
+		name: { ua: 'Розгинання на блоці (тріцепс)', en: 'Tricep Pushdown' },
+		muscleGroup: 'triceps',
+		category: 'isolation',
+		defaultWeight: 25,
+		defaultReps: 12,
+		defaultSets: 3,
+	},
+	{
+		id: 'close-grip-bench',
+		name: { ua: 'Жим вузьким хватом', en: 'Close-Grip Bench Press' },
+		muscleGroup: 'triceps',
+		category: 'secondary',
+		defaultWeight: 60,
+		defaultReps: 8,
+		defaultSets: 3,
+	},
+
+	// Brachioradialis / Forearms
+	{
+		id: 'hammer-curl',
+		name: { ua: 'Молоткові згинання з гантелями', en: 'Dumbbell Hammer Curls' },
+		muscleGroup: 'brachioradialis',
+		category: 'isolation',
+		defaultWeight: 14,
+		defaultReps: 10,
+		defaultSets: 3,
+	},
+	{
+		id: 'reverse-curl',
+		name: { ua: 'Підйом штанги зворотним хватом', en: 'Reverse Barbell Curl' },
+		muscleGroup: 'brachioradialis',
+		category: 'isolation',
+		defaultWeight: 20,
+		defaultReps: 12,
+		defaultSets: 3,
+	},
+	{
+		id: 'wrist-curl',
+		name: { ua: 'Згинання запʼясть зі штангою', en: 'Barbell Wrist Curl' },
+		muscleGroup: 'brachioradialis',
+		category: 'isolation',
+		defaultWeight: 20,
+		defaultReps: 15,
+		defaultSets: 3,
+	},
+
+	// Core
 	{
 		id: 'crunches',
 		name: { ua: 'Скручування на прес', en: 'Ab Crunches' },
@@ -251,7 +440,16 @@ export const EXERCISE_CATALOG: ExerciseDefinition[] = [
 		defaultWeight: 0,
 		defaultReps: 15,
 		defaultSets: 3,
-		maxSensibleWeight: 40,
+		allowsZeroWeight: true,
+	},
+	{
+		id: 'hanging-leg-raise',
+		name: { ua: 'Підйом ніг у висі', en: 'Hanging Leg Raises' },
+		muscleGroup: 'core',
+		category: 'bodyweight',
+		defaultWeight: 0,
+		defaultReps: 12,
+		defaultSets: 3,
 		allowsZeroWeight: true,
 	},
 ];

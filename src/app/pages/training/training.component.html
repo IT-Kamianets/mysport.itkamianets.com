@@ -66,6 +66,32 @@
 
 				<div class="space-y-8 p-5 sm:p-8">
 
+					<!-- Active Athlete Profile Banner -->
+					<div
+						class="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--c-border)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+						style="background: var(--c-bg-primary)"
+					>
+						<div class="flex items-center gap-2.5 text-xs">
+							<span class="material-symbols-outlined text-[18px]" style="color: var(--c-primary)">accessibility_new</span>
+							<span style="color: var(--c-text)">
+								{{ isEn() ? 'Evaluation tailored to:' : 'Розрахунок під твої параметри:' }}
+								<strong style="color: var(--c-text-strong)">
+									{{ athleteProfile().bodyWeightKg }} {{ isEn() ? 'kg' : 'кг' }},
+									{{ athleteProfile().heightCm }} {{ isEn() ? 'cm' : 'см' }}
+								</strong>
+								{{ isEn() ? 'and your per-exercise abilities' : 'та твої здібності у вправах' }}
+							</span>
+						</div>
+						<a
+							routerLink="/settings"
+							class="inline-flex items-center gap-1 text-xs font-bold hover:underline"
+							style="color: var(--c-primary)"
+						>
+							<span>{{ isEn() ? 'Edit abilities in Settings' : 'Змінити здібності в Налаштуваннях' }}</span>
+							<span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+						</a>
+					</div>
+
 					<!-- Row 1: Calendar + Exercise Picker -->
 					<div class="grid gap-6 lg:grid-cols-12">
 
@@ -198,23 +224,23 @@
 
 								<!-- Exercise catalog grid -->
 								<div class="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-									@for (ex of filteredExercises(); track ex.id) {
+									@for (item of filteredExercises(); track item.def.id) {
 										<button
 											type="button"
-											(click)="addExercise(ex)"
+											(click)="addExercise(item.def)"
 											class="theme-interactive flex items-center justify-between gap-2 rounded-[var(--radius-btn)] border px-3 py-2.5 text-left transition-all hover:bg-[var(--c-bg-tertiary)]"
-											[style.borderColor]="selectedExerciseIds().has(ex.id) ? 'var(--c-primary)' : 'var(--c-border)'"
-											[style.background]="selectedExerciseIds().has(ex.id) ? 'var(--c-bg-secondary)' : 'transparent'"
+											[style.borderColor]="selectedExerciseIds().has(item.def.id) ? 'var(--c-primary)' : 'var(--c-border)'"
+											[style.background]="selectedExerciseIds().has(item.def.id) ? 'var(--c-bg-secondary)' : 'transparent'"
 										>
 											<div class="min-w-0">
 												<p class="truncate text-xs font-bold" style="color: var(--c-text-strong)">
-													{{ t(ex.name) }}
+													{{ t(item.def.name) }}
 												</p>
 												<p class="mt-0.5 text-[11px]" style="color: var(--c-text-muted)">
-													{{ t(muscleGroupLabels[ex.muscleGroup]) }} ·
-													{{ ex.defaultSets }}×{{ ex.defaultReps }}
-													@if (ex.defaultWeight > 0) {
-														· {{ ex.defaultWeight }} {{ isEn() ? 'kg' : 'кг' }}
+													{{ t(muscleGroupLabels[item.def.muscleGroup]) }} ·
+													{{ item.ability.sets }}×{{ item.ability.reps }}
+													@if (item.ability.weight > 0) {
+														· {{ item.ability.weight }} {{ isEn() ? 'kg' : 'кг' }}
 													}
 												</p>
 											</div>
@@ -222,7 +248,7 @@
 												class="material-symbols-outlined shrink-0 text-[20px]"
 												style="color: var(--c-primary)"
 											>
-												{{ selectedExerciseIds().has(ex.id) ? 'add_task' : 'add_circle' }}
+												{{ selectedExerciseIds().has(item.def.id) ? 'add_task' : 'add_circle' }}
 											</span>
 										</button>
 									}

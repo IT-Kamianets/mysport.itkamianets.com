@@ -1,5 +1,11 @@
 import {
+	calculateBmi,
+	scaleExerciseDefault,
+} from '../../core/services/athlete-profile.service';
+import {
+	AthleteProfile,
 	EXERCISE_MAP,
+	ExerciseAbility,
 	ExerciseAssessment,
 	ExerciseDefinition,
 	LocalizedText,
@@ -14,7 +20,20 @@ const STATUS_LABELS: Record<QualityLevel, LocalizedText> = {
 	bad: { ua: 'Поганий варіант', en: 'Poor choice' },
 };
 
-export function evaluateExercise(entry: WorkoutExerciseEntry): ExerciseAssessment {
+export function estimateOneRepMax(weight: number, reps: number): number {
+	if (weight <= 0 || reps <= 0) {
+		return 0;
+	}
+	if (reps === 1) {
+		return weight;
+	}
+	return weight * (1 + reps / 30);
+}
+
+export function evaluateExercise(
+	entry: WorkoutExerciseEntry,
+	profile: AthleteProfile,
+): ExerciseAssessment {
 	const def = EXERCISE_MAP[entry.exerciseId];
 	if (!def) {
 		return {
@@ -39,7 +58,7 @@ export function evaluateExercise(entry: WorkoutExerciseEntry): ExerciseAssessmen
 	if (sets <= 0 || reps <= 0 || weight < 0) {
 		return {
 			level: 'bad',
-			score: 15,
+			score: 10,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
 				ua: 'Кількість підходів і повторень має бути більшою за 0, а вага не може бути відʼємною.',
@@ -52,231 +71,266 @@ export function evaluateExercise(entry: WorkoutExerciseEntry): ExerciseAssessmen
 		};
 	}
 
+	const ability: ExerciseAbility =
+		profile.abilities[def.id] ??
+		scaleExerciseDefault(def, profile.bodyWeightKg, profile.heightCm);
+
 	if (!def.allowsZeroWeight && weight === 0) {
 		return {
 			level: 'bad',
-			score: 25,
+			score: 20,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: 'Для цієї вправи потрібна робоча вага — 0 кг не дасть тренувального стимулу.',
-				en: 'This exercise requires working weight — 0 kg provides no training stimulus.',
+				ua: `Для цієї вправи потрібна робоча вага (твоя норма — ${ability.weight} кг). 0 кг не дасть стимулу.`,
+				en: `This exercise requires working weight (your baseline is ${ability.weight} kg). 0 kg gives no stimulus.`,
 			},
 			suggestion: {
-				ua: `Вкажіть реальну робочу вагу, наприклад ${def.defaultWeight} кг.`,
-				en: `Enter a realistic working weight, e.g. ${def.defaultWeight} kg.`,
+				ua: `Вкажіть робочу вагу поблизу ${ability.weight} кг.`,
+				en: `Set working weight close to ${ability.weight} kg.`,
 			},
 		};
 	}
 
-	if (def.maxSensibleWeight && weight > def.maxSensibleWeight) {
+	const bmi = calculateBmi(profile.bodyWeightKg, profile.heightCm);
+	const bodyPortion = _bodyweightFactor(def) * profile.bodyWeightKg;
+	const effectiveAbilityLoad =
+		bodyPortion > 0 ? bodyPortion + ability.weight : Math.max(2.5, ability.weight);
+	const effectivePlannedLoad = bodyPortion > 0 ? bodyPortion + weight : weight;
+
+	const ability1RM = estimateOneRepMax(effectiveAbilityLoad, ability.reps);
+	const planned1RM = estimateOneRepMax(effectivePlannedLoad, reps);
+
+	// 1. Weight too heavy for current abilities (exceeds estimated max or high rep overload)
+	const maxExternal1RM = Math.max(0, Math.round((ability1RM - bodyPortion) * 10) / 10);
+	const recommendedWeightForReps = _roundWeight(
+		Math.max(0, ability1RM / (1 + reps / 30) - bodyPortion),
+		def,
+	);
+
+	if (effectivePlannedLoad > ability1RM * 1.03) {
 		return {
 			level: 'bad',
-			score: 25,
+			score: 22,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: `Вага ${weight} кг занадто велика для «${def.name.ua}» — високий ризик травми або втрати техніки.`,
-				en: `${weight} kg is excessively heavy for "${def.name.en}" — high risk of injury or form breakdown.`,
+				ua: `Завелика вага (${weight} кг) для твоїх поточних здібностей: твоя норма ${ability.weight} кг × ${ability.reps} повт. (розрахунковий максимум ~${maxExternal1RM} кг).`,
+				en: `Weight (${weight} kg) is too heavy for your current ability (${ability.weight} kg × ${ability.reps} reps, estimated max ~${maxExternal1RM} kg).`,
 			},
 			suggestion: {
-				ua: `Зменште вагу до ${Math.round(def.maxSensibleWeight * 0.7)} кг або нижче з чистою технікою.`,
-				en: `Lower the weight to ${Math.round(def.maxSensibleWeight * 0.7)} kg or less with strict form.`,
+				ua: `Зменш вагу до ${recommendedWeightForReps} кг для ${reps} повторень.`,
+				en: `Lower weight to ${recommendedWeightForReps} kg for ${reps} reps.`,
 			},
 		};
 	}
 
-	if (sets > 6 || (def.category === 'compound' && sets > 5)) {
+	if (planned1RM > ability1RM * 1.12) {
+		const possibleReps = Math.max(
+			1,
+			Math.floor(30 * (ability1RM / Math.max(1, effectivePlannedLoad) - 1)),
+		);
 		return {
 			level: 'bad',
-			score: 35,
+			score: 30,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: `${sets} підходів в одній вправі — це надмірний обʼєм («сміттєвий обʼєм»), який перевантажує ЦНС і погіршує відновлення.`,
-				en: `${sets} sets on a single exercise is excessive ("junk volume"), overloading recovery and technique.`,
+				ua: `Комбінація ${weight} кг × ${reps} повт. перевищує твої здібності (${ability.weight} кг × ${ability.reps} повт.) більш ніж на 12% — високий ризик зриву техніки.`,
+				en: `${weight} kg × ${reps} reps exceeds your current ability (${ability.weight} kg × ${ability.reps} reps) by over 12% — high risk of form breakdown.`,
 			},
 			suggestion: {
-				ua: 'Зменште кількість підходів до 3–5 робочих.',
-				en: 'Reduce sets to 3–5 working sets.',
+				ua: `Знизь вагу до ${recommendedWeightForReps} кг або скороти повтори до ${possibleReps}.`,
+				en: `Reduce weight to ${recommendedWeightForReps} kg or lower reps to ${possibleReps}.`,
 			},
 		};
 	}
 
-	const categoryIssue = _evaluateCategorySpecifics(def, weight, reps, sets);
-	if (categoryIssue) {
-		return categoryIssue;
-	}
-
-	if (sets === 1) {
+	// 2. Weight too light relative to user's personal ability
+	if (!def.allowsZeroWeight && ability.weight > 0 && weight < ability.weight * 0.55) {
+		const minGoodWeight = _roundWeight(ability.weight * 0.75, def);
+		if (reps <= ability.reps + 5) {
+			return {
+				level: 'bad',
+				score: 38,
+				statusLabel: STATUS_LABELS.bad,
+				reason: {
+					ua: `Замала вага (${weight} кг) відносно твоїх здібностей (${ability.weight} кг) — при ${reps} повтореннях мʼязи майже не отримають стимулу.`,
+					en: `Weight (${weight} kg) is too light for your level (${ability.weight} kg) — ${reps} reps will under-stimulate the muscle.`,
+				},
+				suggestion: {
+					ua: `Підніми вагу хоча б до ${minGoodWeight}–${ability.weight} кг.`,
+					en: `Increase weight to at least ${minGoodWeight}–${ability.weight} kg.`,
+				},
+			};
+		}
 		return {
 			level: 'warning',
 			score: 68,
 			statusLabel: STATUS_LABELS.warning,
 			reason: {
-				ua: 'Лише 1 робочий підхід дає слабкий тренувальний стимул (якщо це не розминка).',
-				en: 'Only 1 working set provides minimal stimulus unless it is a top set.',
+				ua: `Дуже легка вага (${weight} кг при твоїй нормі ${ability.weight} кг) — підходить лише для розминки або пампінгу.`,
+				en: `Very light weight (${weight} kg vs your ${ability.weight} kg baseline) — mainly warm-up or pump work.`,
 			},
 			suggestion: {
-				ua: 'Додайте ще 2–3 робочі підходи (загалом 3–4).',
-				en: 'Add 2–3 more working sets (3–4 total).',
+				ua: `Для основного навантаження підніми вагу до ${minGoodWeight} кг.`,
+				en: `Raise weight to ${minGoodWeight} kg for main working sets.`,
+			},
+		};
+	}
+
+	// 3. Reps evaluation (against personal ability + height lever + category)
+	const tallCompoundPenalty = profile.heightCm >= 186 && def.category === 'compound' ? 2 : 0;
+	const categoryMaxReps =
+		def.category === 'compound'
+			? 14 - tallCompoundPenalty
+			: def.category === 'isolation'
+				? 22
+				: def.category === 'bodyweight'
+					? 30
+					: 18;
+	const personalMaxReps = Math.max(ability.reps + 7, categoryMaxReps);
+
+	if (reps > personalMaxReps) {
+		const targetWeight = _roundWeight(Math.max(weight + 2.5, ability.weight), def);
+		return {
+			level: 'bad',
+			score: 36,
+			statusLabel: STATUS_LABELS.bad,
+			reason: {
+				ua: `Забагато повторень (${reps}): твоя робоча норма — ${ability.reps} повт.${tallCompoundPenalty ? ' (для зросту ' + profile.heightCm + ' см у базових вправах високі повтори швидше ламають техніку)' : ''}.`,
+				en: `Too many reps (${reps}) vs your ${ability.reps}-rep baseline${tallCompoundPenalty ? ' (with ' + profile.heightCm + ' cm height, high-rep compounds fatigue form faster)' : ''}.`,
+			},
+			suggestion: {
+				ua: `Збільш вагу (до ~${targetWeight} кг) і працюй у межах ${Math.max(6, ability.reps - 2)}–${ability.reps + 3} повторень.`,
+				en: `Increase weight (to ~${targetWeight} kg) and stay around ${Math.max(6, ability.reps - 2)}–${ability.reps + 3} reps.`,
+			},
+		};
+	}
+
+	if (def.category === 'isolation' && reps < 6) {
+		const saferWeight = _roundWeight(Math.max(2, ability.weight * 0.85), def);
+		return {
+			level: 'bad',
+			score: 35,
+			statusLabel: STATUS_LABELS.bad,
+			reason: {
+				ua: `Замало повторень (${reps}) для ізоляційної вправи — силове навантаження на суглоби та сухожилля тут зайве.`,
+				en: `Too few reps (${reps}) for an isolation exercise — heavy joint/tendon strain with little benefit.`,
+			},
+			suggestion: {
+				ua: `Зменш вагу до ${saferWeight} кг і роби 8–15 повторень.`,
+				en: `Lower weight to ${saferWeight} kg and perform 8–15 reps.`,
+			},
+		};
+	}
+
+	const minExpectedReps =
+		def.category === 'compound'
+			? Math.max(2, Math.floor(ability.reps * 0.45))
+			: Math.max(4, Math.floor(ability.reps * 0.55));
+
+	if (reps < minExpectedReps && effectivePlannedLoad <= effectiveAbilityLoad * 1.06) {
+		return {
+			level: 'bad',
+			score: 40,
+			statusLabel: STATUS_LABELS.bad,
+			reason: {
+				ua: `Замало повторень (${reps}) для ваги ${weight} кг: за твоїми здібностями (${ability.weight} кг × ${ability.reps} повт.) це недопрацювання.`,
+				en: `Too few reps (${reps}) at ${weight} kg compared to your ability (${ability.weight} kg × ${ability.reps} reps).`,
+			},
+			suggestion: {
+				ua: `Додай повторень хоча б до ${Math.max(minExpectedReps, ability.reps - 1)} або збільш вагу.`,
+				en: `Increase reps to at least ${Math.max(minExpectedReps, ability.reps - 1)} or raise weight.`,
+			},
+		};
+	}
+
+	// 4. Sets evaluation (against personal ability + body weight / height recovery)
+	const recoveryPenalty =
+		(profile.heightCm >= 186 || bmi >= 29 || profile.bodyWeightKg >= 105) &&
+		def.category === 'compound'
+			? 1
+			: 0;
+	const maxGoodSets = Math.min(6, Math.max(3, ability.sets + 2 - recoveryPenalty));
+
+	if (sets > maxGoodSets + 1 || sets > 6) {
+		return {
+			level: 'bad',
+			score: 34,
+			statusLabel: STATUS_LABELS.bad,
+			reason: {
+				ua: `Забагато підходів (${sets}): твоя робоча норма — ${ability.sets} підх. З урахуванням параметрів (${profile.bodyWeightKg} кг, ${profile.heightCm} см) це створить зайву перевтому.`,
+				en: `Too many sets (${sets}) vs your ${ability.sets}-set baseline. Given your stats (${profile.bodyWeightKg} kg, ${profile.heightCm} cm), this risks overreaching.`,
+			},
+			suggestion: {
+				ua: `Скороти до ${ability.sets}–${maxGoodSets} робочих підходів.`,
+				en: `Reduce to ${ability.sets}–${maxGoodSets} working sets.`,
+			},
+		};
+	}
+
+	if (sets > maxGoodSets) {
+		return {
+			level: 'warning',
+			score: 72,
+			statusLabel: STATUS_LABELS.warning,
+			reason: {
+				ua: `${sets} підх. трохи більше за твою звичну норму (${ability.sets} підх.). Слідкуй за технікою в останніх підходах.`,
+				en: `${sets} sets is slightly above your ${ability.sets}-set baseline. Watch form on final sets.`,
+			},
+			suggestion: {
+				ua: `Краще триматися ${ability.sets}–${maxGoodSets} підходів або додавати не більше +1 підходу за тиждень.`,
+				en: `Prefer ${ability.sets}–${maxGoodSets} sets or progress by at most +1 set.`,
+			},
+		};
+	}
+
+	if (sets === 1 || (ability.sets >= 3 && sets < ability.sets - 1)) {
+		return {
+			level: 'warning',
+			score: 68,
+			statusLabel: STATUS_LABELS.warning,
+			reason: {
+				ua: `Замало підходів (${sets}) відносно твоєї норми (${ability.sets} підх.) — стимулу може бути недостатньо.`,
+				en: `Too few sets (${sets}) relative to your ${ability.sets}-set baseline.`,
+			},
+			suggestion: {
+				ua: `Зроби хоча б ${Math.max(2, ability.sets - 1)}–${ability.sets} робочих підходів.`,
+				en: `Aim for at least ${Math.max(2, ability.sets - 1)}–${ability.sets} working sets.`,
+			},
+		};
+	}
+
+	if (weight > ability.weight * 1.12 && reps >= ability.reps) {
+		const gentleStep = _roundWeight(ability.weight * 1.05, def);
+		return {
+			level: 'warning',
+			score: 76,
+			statusLabel: STATUS_LABELS.warning,
+			reason: {
+				ua: `Агресивний стрибок ваги (${weight} кг замість ${ability.weight} кг) при тій же кількості повторень.`,
+				en: `Aggressive weight jump (${weight} kg vs ${ability.weight} kg) at the same reps.`,
+			},
+			suggestion: {
+				ua: `Для плавної прогресії краще почати з ${gentleStep} кг або зменшити повтори на 1–2.`,
+				en: `For smoother progression, try ${gentleStep} kg or drop 1–2 reps.`,
 			},
 		};
 	}
 
 	return {
 		level: 'good',
-		score: 95,
+		score: 96,
 		statusLabel: STATUS_LABELS.good,
 		reason: {
-			ua: `Збалансовані параметри для «${def.name.ua}»: ${sets}×${reps}${weight > 0 ? ` (${weight} кг)` : ''}.`,
-			en: `Well-balanced parameters for "${def.name.en}": ${sets}×${reps}${weight > 0 ? ` (${weight} kg)` : ''}.`,
+			ua: `Чудово відповідає твоїм здібностям (${ability.weight > 0 ? ability.weight + ' кг × ' : ''}${ability.reps}×${ability.sets}).`,
+			en: `Fits your current abilities well (${ability.weight > 0 ? ability.weight + ' kg × ' : ''}${ability.reps}×${ability.sets}).`,
 		},
 	};
 }
 
-function _evaluateCategorySpecifics(
-	def: ExerciseDefinition,
-	weight: number,
-	reps: number,
-	sets: number,
-): ExerciseAssessment | null {
-	switch (def.category) {
-		case 'compound':
-			if (reps > 16) {
-				return {
-					level: 'bad',
-					score: 35,
-					statusLabel: STATUS_LABELS.bad,
-					reason: {
-						ua: `${reps} повторень у базовій вправі створюють сильну системну втому та ламають техніку.`,
-						en: `${reps} reps on a heavy compound cause excessive systemic fatigue and form breakdown.`,
-					},
-					suggestion: {
-						ua: 'Збільште вагу та працюйте в діапазоні 5–12 повторень.',
-						en: 'Increase weight slightly and aim for 5–12 reps.',
-					},
-				};
-			}
-			if (reps === 1 && sets > 3) {
-				return {
-					level: 'bad',
-					score: 40,
-					statusLabel: STATUS_LABELS.bad,
-					reason: {
-						ua: 'Забагато синглів (по 1 повторенню) поспіль сильно виснажують нервову систему.',
-						en: 'Too many heavy singles in one session overly tax the central nervous system.',
-					},
-					suggestion: {
-						ua: 'Знизьте вагу на 10–15% і виконуйте 3–8 повторень у підході.',
-						en: 'Drop weight by 10–15% and perform 3–8 reps per set.',
-					},
-				};
-			}
-			if (reps > 12) {
-				return {
-					level: 'warning',
-					score: 72,
-					statusLabel: STATUS_LABELS.warning,
-					reason: {
-						ua: 'Базова вправа на 13–16 повторень більше підходить для витривалості, ніж для сили чи гіпертрофії.',
-						en: '13–16 reps on a compound leans toward endurance rather than strength or hypertrophy.',
-					},
-					suggestion: {
-						ua: 'Трохи додайте вагу й тримайте 6–12 повторень.',
-						en: 'Add a bit of weight and aim for 6–12 reps.',
-					},
-				};
-			}
-			return null;
-
-		case 'isolation':
-			if (reps < 6) {
-				return {
-					level: 'bad',
-					score: 35,
-					statusLabel: STATUS_LABELS.bad,
-					reason: {
-						ua: `Для ізоляційної вправи ${reps} повт. з великою вагою небезпечні для суглобів і сухожиль.`,
-						en: `${reps} reps on an isolation movement puts unnecessary stress on joints and tendons.`,
-					},
-					suggestion: {
-						ua: 'Зменште вагу і робіть 8–15 повторень з контролем.',
-						en: 'Lower the weight and perform 8–15 controlled reps.',
-					},
-				};
-			}
-			if (reps > 25) {
-				return {
-					level: 'warning',
-					score: 68,
-					statusLabel: STATUS_LABELS.warning,
-					reason: {
-						ua: 'Понад 25 повторень означає занадто легку вагу.',
-						en: 'Over 25 reps indicates the weight is too light.',
-					},
-					suggestion: {
-						ua: 'Додайте 2–5 кг і працюйте в діапазоні 10–15 повторень.',
-						en: 'Add 2–5 kg and work within 10–15 reps.',
-					},
-				};
-			}
-			return null;
-
-		case 'secondary':
-			if (reps < 4) {
-				return {
-					level: 'warning',
-					score: 65,
-					statusLabel: STATUS_LABELS.warning,
-					reason: {
-						ua: 'Допоміжні вправи краще працюють при середній кількості повторень, а не на 1–3 рази.',
-						en: 'Accessory/secondary exercises work better in moderate rep ranges than 1–3 reps.',
-					},
-					suggestion: {
-						ua: 'Знизьте вагу до 6–12 повторень.',
-						en: 'Lower weight for 6–12 reps.',
-					},
-				};
-			}
-			if (reps > 20) {
-				return {
-					level: 'warning',
-					score: 70,
-					statusLabel: STATUS_LABELS.warning,
-					reason: {
-						ua: 'Дуже багато повторень — навантаження недостатньо інтенсивне.',
-						en: 'Very high reps — load intensity is quite low.',
-					},
-					suggestion: {
-						ua: 'Збільште вагу та тримайте 8–15 повторень.',
-						en: 'Increase weight and stay in the 8–15 rep range.',
-					},
-				};
-			}
-			return null;
-
-		case 'bodyweight':
-			if (reps > 35 && weight === 0) {
-				return {
-					level: 'warning',
-					score: 72,
-					statusLabel: STATUS_LABELS.warning,
-					reason: {
-						ua: 'Понад 35 повторень з власною вагою тренують переважно витривалість.',
-						en: 'Over 35 bodyweight reps mostly train endurance.',
-					},
-					suggestion: {
-						ua: 'Додайте додаткову вагу (5–15 кг), щоб залишатися в межах 8–15 повторень.',
-						en: 'Add 5–15 kg of external weight to stay in the 8–15 rep range.',
-					},
-				};
-			}
-			return null;
-
-		default:
-			return null;
-	}
-}
-
-export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessment {
+export function evaluateWorkout(
+	entries: WorkoutExerciseEntry[],
+	profile: AthleteProfile,
+): WorkoutAssessment {
 	if (entries.length === 0) {
 		return {
 			level: 'warning',
@@ -292,13 +346,13 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 				en: 'Select exercises for your workout',
 			},
 			summaryDescription: {
-				ua: 'Додайте вправи зі списку нижче, щоб отримати оцінку якості та рекомендації.',
-				en: 'Add exercises from the list below to see the workout quality score and tips.',
+				ua: 'Додайте вправи зі списку — оцінка враховуватиме твої здібності, вагу та зріст з налаштувань.',
+				en: 'Add exercises from the list — scoring uses your abilities, body weight, and height from Settings.',
 			},
 			recommendations: [
 				{
-					ua: 'Додайте 3–6 вправ (почніть з 1–2 базових, потім допоміжні та ізоляційні).',
-					en: 'Add 3–6 exercises (start with 1–2 compounds, then accessories and isolations).',
+					ua: 'Додайте 3–6 вправ для обраних груп мʼязів (1–2 базові + допоміжні/ізоляція).',
+					en: 'Add 3–6 exercises for your target muscles (1–2 compounds + accessories/isolation).',
 				},
 			],
 		};
@@ -307,7 +361,7 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 	const assessments = entries.map((entry) => ({
 		entry,
 		def: EXERCISE_MAP[entry.exerciseId],
-		result: evaluateExercise(entry),
+		result: evaluateExercise(entry, profile),
 	}));
 
 	const totalSets = entries.reduce((sum, item) => sum + Math.max(0, Number(item.sets) || 0), 0);
@@ -334,7 +388,6 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 	let score = avgExerciseScore;
 	const recommendations: LocalizedText[] = [];
 
-	// Recommendations from individual bad/warning exercises
 	for (const item of [...badItems, ...warningItems]) {
 		if (item.result.suggestion && item.def) {
 			recommendations.push({
@@ -359,27 +412,32 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 			.map(([id]) => EXERCISE_MAP[id]?.name.en ?? id)
 			.join(', ');
 		recommendations.push({
-			ua: `Є дублювання вправ (${dupNamesUa}) — краще обʼєднати підходи в одну позицію або замінити на інший кут навантаження.`,
-			en: `Duplicate exercises detected (${dupNamesEn}) — merge their sets or swap one for a different movement variation.`,
+			ua: `Є дублювання вправ (${dupNamesUa}) — краще обʼєднати підходи або замінити на іншу вправу для тієї ж групи мʼязів.`,
+			en: `Duplicate exercises (${dupNamesEn}) — merge sets or swap one for another exercise in that muscle group.`,
 		});
 	}
 
-	// Total sets check
+	// Personalized total volume thresholds from body weight & height
+	const bmi = calculateBmi(profile.bodyWeightKg, profile.heightCm);
+	const maxOptimalSets =
+		profile.heightCm >= 188 || bmi >= 29 || bmi < 18.5 || profile.bodyWeightKg >= 105
+			? 20
+			: 24;
+
 	if (totalSets < 6) {
 		score -= 18;
 		recommendations.push({
-			ua: `Загальний обʼєм замалий (${totalSets} підх.). Для повноцінного тренування краще набрати 10–20 робочих підходів.`,
-			en: `Total volume is low (${totalSets} sets). Aim for 10–20 working sets for a complete session.`,
+			ua: `Загальний обʼєм замалий (${totalSets} підх.). Для повноцінного тренування краще набрати 10–18 робочих підходів.`,
+			en: `Total volume is low (${totalSets} sets). Aim for 10–18 working sets for a complete session.`,
 		});
-	} else if (totalSets > 24) {
+	} else if (totalSets > maxOptimalSets) {
 		score -= 22;
 		recommendations.push({
-			ua: `Занадто великий обʼєм (${totalSets} підх., ~${estimatedMinutes} хв) — якість останніх підходів впаде. Краще скоротити до 14–22 підходів.`,
-			en: `Total volume is very high (${totalSets} sets, ~${estimatedMinutes} min) — fatigue will hurt quality. Trim to 14–22 sets.`,
+			ua: `Занадто великий обʼєм (${totalSets} підх., ~${estimatedMinutes} хв) для твоїх параметрів (${profile.bodyWeightKg} кг, ${profile.heightCm} см) — краще скоротити до 12–${maxOptimalSets} підходів.`,
+			en: `Volume (${totalSets} sets, ~${estimatedMinutes} min) is too high for your profile (${profile.bodyWeightKg} kg, ${profile.heightCm} cm) — trim to 12–${maxOptimalSets} sets.`,
 		});
 	}
 
-	// Exercise count check
 	if (entries.length < 3) {
 		score -= 10;
 		recommendations.push({
@@ -389,7 +447,7 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 	} else if (entries.length > 8) {
 		score -= 12;
 		recommendations.push({
-			ua: 'Понад 8 вправ в одній сесії розпорошують енергію — краще залишити 4–7 ключових вправ.',
+			ua: 'Понад 8 вправ розпорошують сили — краще залишити 4–7 ключових вправ.',
 			en: 'More than 8 exercises dilutes focus — keep 4–7 key movements per session.',
 		});
 	}
@@ -401,23 +459,23 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 	if (entries.length >= 3 && !hasBase) {
 		score -= 10;
 		recommendations.push({
-			ua: 'Усі обрані вправи ізоляційні — додайте хоча б 1–2 базові вправи (жим, присідання, тягу або підтягування).',
-			en: 'All selected exercises are isolations — add 1–2 compound lifts (press, squat, row, or pull-ups).',
+			ua: 'Усі обрані вправи ізоляційні — додайте хоча б 1 базову (жим, присідання, тягу або підтягування).',
+			en: 'All selected exercises are isolations — add at least 1 compound lift.',
 		});
 	}
 
-	// Heavy lower-back fatigue check (Squat + Deadlift together)
+	// Heavy lower-back fatigue check
 	const squatSets = entries
 		.filter((e) => e.exerciseId === 'squat')
 		.reduce((s, e) => s + (Number(e.sets) || 0), 0);
-	const deadliftSets = entries
+	const lowerBackSets = entries
 		.filter((e) => e.exerciseId === 'deadlift' || e.exerciseId === 'romanian-deadlift')
 		.reduce((s, e) => s + (Number(e.sets) || 0), 0);
-	if (squatSets >= 4 && deadliftSets >= 4) {
+	if (squatSets >= 4 && lowerBackSets >= 4) {
 		score -= 10;
 		recommendations.push({
-			ua: 'Присідання й важкі тяги разом в один день сильно навантажують поперек — краще рознести їх на різні дні або зменшити кількість підходів.',
-			en: 'Heavy squats and deadlifts on the same day heavily tax the lower back — consider splitting them across days or trimming sets.',
+			ua: 'Присідання й важкі тяги разом в один день перевантажують поперек — рознесіть їх на різні дні або зменшіть підходи.',
+			en: 'Heavy squats and deadlifts on the same day overload the lower back — split them or reduce sets.',
 		});
 	}
 
@@ -435,8 +493,8 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 
 	if (recommendations.length === 0) {
 		recommendations.push({
-			ua: 'Тренування чудово збалансоване: оптимальна кількість вправ, підходів і повторень. На наступному тижні спробуйте додати 1–2.5 кг або 1 повторення.',
-			en: 'Great balance of exercises, sets, and reps. Next week, aim for progressive overload (+1–2.5 kg or +1 rep).',
+			ua: `Тренування ідеально підігнане під твої параметри (${profile.bodyWeightKg} кг, ${profile.heightCm} см) та поточні здібності. Для прогресу додай +1–2.5 кг наступного тижня.`,
+			en: `Workout fits your stats (${profile.bodyWeightKg} kg, ${profile.heightCm} cm) and abilities well. Aim for +1–2.5 kg next week.`,
 		});
 	}
 
@@ -453,6 +511,24 @@ export function evaluateWorkout(entries: WorkoutExerciseEntry[]): WorkoutAssessm
 		summaryDescription: _summaryDescription(level, badItems.length, totalSets),
 		recommendations,
 	};
+}
+
+function _bodyweightFactor(def: ExerciseDefinition): number {
+	if (def.id === 'pull-ups' || def.id === 'dips') {
+		return 1;
+	}
+	if (def.id === 'back-extension' || def.id === 'hanging-leg-raise' || def.id === 'crunches') {
+		return 0.45;
+	}
+	return 0;
+}
+
+function _roundWeight(value: number, def: ExerciseDefinition): number {
+	const step = def.defaultWeight <= 20 ? 1 : 2.5;
+	if (value <= 0) {
+		return def.allowsZeroWeight ? 0 : step;
+	}
+	return Math.max(step, Math.round(value / step) * step);
 }
 
 function _summaryTitle(score: number, level: QualityLevel): LocalizedText {
@@ -475,24 +551,24 @@ function _summaryDescription(
 ): LocalizedText {
 	if (level === 'good') {
 		return {
-			ua: `Навантаження (${totalSets} робочих підходів) оптимальне для прогресу та безпечного відновлення.`,
-			en: `Workload (${totalSets} working sets) is well-paced for steady progress and recovery.`,
+			ua: `Навантаження (${totalSets} робочих підходів) оптимальне під твої поточні здібності.`,
+			en: `Workload (${totalSets} working sets) matches your current abilities well.`,
 		};
 	}
 	if (level === 'warning') {
 		return {
-			ua: 'Загалом план робочий, але кілька параметрів краще підправити за порадами нижче.',
-			en: 'Solid foundation, though a few parameters could be improved using the tips below.',
+			ua: 'План робочий, але є параметри, які краще підкоригувати під твої показники.',
+			en: 'Workable plan, though a few parameters could better match your profile.',
 		};
 	}
 	return {
 		ua:
 			badCount > 0
-				? `Виявлено ${badCount} проблемних вправ або небезпечне перевантаження. Перегляньте рекомендації нижче.`
-				: 'Поточна структура тренування неефективна або перевантажена. Варто змінити параметри.',
+				? `Виявлено ${badCount} невідповідних вправ за твоїми здібностями або перевантаження.`
+				: 'Поточний обʼєм або баланс вправ не підходить під твої параметри.',
 		en:
 			badCount > 0
-				? `Detected ${badCount} problematic exercise choices or overload risks. Review the fixes below.`
-				: 'Current workout volume or balance is suboptimal. Adjust the parameters below.',
+				? `Detected ${badCount} exercise mismatches against your abilities or overload risks.`
+				: 'Current volume or exercise balance is suboptimal for your profile.',
 	};
 }
