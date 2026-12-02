@@ -1,5 +1,5 @@
-<div class="min-h-screen" style="background: var(--c-bg-primary)">
-	<div class="mx-auto max-w-[var(--container)] space-y-6 px-4 py-5 sm:space-y-8 sm:px-6 sm:py-14">
+<div class="min-h-screen overflow-x-clip" style="background: var(--c-bg-primary)">
+	<div class="mx-auto max-w-[var(--container)] space-y-6 px-3 py-5 sm:space-y-8 sm:px-6 sm:py-14">
 
 		<!-- Header card -->
 		<div
@@ -59,12 +59,12 @@
 		<!-- Dropdown Workout Planner (Calendar + Exercises + Quality Assessment) -->
 		@if (plannerOpen()) {
 			<section
-				class="overflow-hidden rounded-[calc(var(--radius-card)*1.5)] border-2 border-[var(--c-border)] shadow-[var(--shadow-md)]"
+				class="min-w-0 overflow-hidden rounded-[calc(var(--radius-card)*1.5)] border-2 border-[var(--c-border)] shadow-[var(--shadow-md)]"
 				style="background: var(--c-bg-secondary)"
 			>
 				<div class="h-1.5" style="background: var(--c-primary)"></div>
 
-				<div class="space-y-8 p-5 sm:p-8">
+				<div class="min-w-0 space-y-6 p-3.5 sm:space-y-8 sm:p-8">
 
 					<!-- Active Athlete Profile & Recovery Readiness Banner -->
 					<div class="space-y-3">
@@ -141,11 +141,11 @@
 					</div>
 
 					<!-- Row 1: Calendar + Exercise Picker -->
-					<div class="grid gap-6 md:grid-cols-12">
+					<div class="grid min-w-0 gap-6 md:grid-cols-12">
 
 						<!-- Calendar column -->
-						<div class="md:col-span-5">
-							<div class="mb-3 flex items-center justify-between">
+						<div class="min-w-0 md:col-span-5">
+							<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 								<div class="flex items-center gap-2">
 									<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">calendar_month</span>
 									<h2 class="text-base font-black tracking-tight" style="color: var(--c-text-strong)">
@@ -161,7 +161,7 @@
 							</div>
 
 							<div
-								class="rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-4"
+								class="min-w-0 rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-3 sm:p-4"
 								style="background: var(--c-bg-primary)"
 							>
 								<!-- Month switcher -->
@@ -237,7 +237,7 @@
 						</div>
 
 						<!-- Exercise picker column -->
-						<div class="md:col-span-7">
+						<div class="min-w-0 md:col-span-7">
 							<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 								<div class="flex items-center gap-2">
 									<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">list_alt</span>
@@ -251,11 +251,11 @@
 							</div>
 
 							<div
-								class="rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-4"
+								class="min-w-0 overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-3 sm:p-4"
 								style="background: var(--c-bg-primary)"
 							>
 								<!-- Muscle group filter chips (horizontal swipe on mobile) -->
-								<div class="no-scrollbar mb-4 flex flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+								<div class="no-scrollbar mb-4 flex w-full max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
 									@for (group of muscleGroups; track group) {
 										<button
 											type="button"

@@ -8,7 +8,7 @@ body {
 	font-family: var(--ff-base);
 	font-size: var(--fs);
 	letter-spacing: var(--letter-spacing);
-	overflow-x: hidden;
+	overflow-x: clip;
 	-webkit-tap-highlight-color: transparent;
 }
 
