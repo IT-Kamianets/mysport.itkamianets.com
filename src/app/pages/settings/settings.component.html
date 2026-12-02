@@ -1,721 +1,443 @@
-<div class="min-h-screen py-10 sm:py-14" style="background: var(--c-bg-primary)">
-	<div class="mx-auto max-w-4xl px-4 sm:px-6">
+<div class="min-h-screen py-10 sm:py-12" style="background: var(--c-bg-primary)">
+	<div class="mx-auto max-w-4xl space-y-6 px-4 sm:px-6">
 
-		<!-- Header -->
-		<div class="mb-8 flex flex-col gap-2">
-			<div
-				class="inline-flex w-fit items-center gap-2 rounded-full border-2 border-[var(--c-border)] bg-[var(--c-bg-tertiary)] px-3 py-1 text-xs font-bold tracking-widest uppercase"
-				style="color: var(--c-primary)"
-			>
-				<span class="material-symbols-outlined text-[16px]">settings</span>
-				<span>{{ 'Налаштування' | appTranslate }}</span>
-			</div>
-			<h1 class="text-3xl font-black tracking-tight sm:text-4xl" style="color: var(--c-text-strong)">
+		<!-- Minimalist Header -->
+		<header class="border-b pb-5" style="border-color: color-mix(in srgb, var(--c-border) 35%, transparent)">
+			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl" style="color: var(--c-text-strong)">
 				{{ 'Налаштування' | appTranslate }}
 			</h1>
-			<p class="text-sm" style="color: var(--c-text-muted)">
-				{{ activeLanguage() === 'en' ? 'Manage your body metrics, exercise abilities, appearance, workout preferences, and account.' : 'Керуй параметрами тіла, здібностями у вправах, зовнішнім виглядом та акаунтом.' }}
+			<p class="mt-1 text-sm" style="color: var(--c-text-muted)">
+				{{
+					isEn()
+						? 'Interface, account, body metrics, supplements, and exercise baselines.'
+						: 'Інтерфейс, акаунт, параметри тіла, добавки та базові здібності у вправах.'
+				}}
 			</p>
-		</div>
+		</header>
 
-		<!-- Success Toast / Status -->
-		@if (cacheClearedMessage()) {
-			<div class="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-bold text-emerald-500">
-				{{ cacheClearedMessage() }}
+		<!-- Status toast -->
+		@if (statusMessage(); as msg) {
+			<div class="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-500">
+				{{ msg }}
 			</div>
 		}
 
-		<!-- Settings List Container -->
-		<div class="flex flex-col gap-8">
+		<!-- 1. Interface & Account -->
+		<section
+			class="rounded-[var(--radius-card)] border px-5 py-2"
+			style="background: var(--c-bg-secondary); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+		>
+			<div class="divide-y" style="border-color: color-mix(in srgb, var(--c-border) 25%, transparent)">
 
-			<!-- Group 1: Body Metrics & Per-Exercise Abilities -->
-			<div
-				class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] shadow-[var(--shadow-sm)]"
-				style="background: var(--c-bg-secondary)"
-			>
-				<div class="border-b-2 border-[var(--c-border)] px-6 py-4" style="background: var(--c-bg-tertiary)">
-					<div class="flex flex-wrap items-center justify-between gap-2">
-						<div class="flex items-center gap-2.5">
-							<span class="material-symbols-outlined text-[22px]" style="color: var(--c-primary)">accessibility_new</span>
-							<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
-								{{ activeLanguage() === 'en' ? 'Body Metrics & Exercise Abilities' : 'Параметри тіла та здібності у вправах' }}
-							</h2>
-						</div>
-						<span
-							class="rounded-full border border-[var(--c-border)] px-3 py-0.5 text-xs font-bold"
-							style="background: var(--c-bg-primary); color: var(--c-primary)"
+				<!-- Theme -->
+				<div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+					<div>
+						<p class="text-sm font-semibold" style="color: var(--c-text-strong)">
+							{{ 'Тема оформлення' | appTranslate }}
+						</p>
+						<p class="text-xs" style="color: var(--c-text-muted)">
+							{{ isEn() ? 'Light or dark interface mode' : 'Світлий або темний режим' }}
+						</p>
+					</div>
+
+					<div
+						class="inline-grid w-full grid-cols-2 gap-1 rounded-[var(--radius-btn)] border p-1 sm:w-64"
+						style="background: var(--c-bg-primary); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+					>
+						<button
+							type="button"
+							(click)="setTheme('light')"
+							class="theme-interactive inline-flex h-8 items-center justify-center gap-1.5 rounded-[calc(var(--radius-btn)-4px)] px-3 text-xs font-semibold"
+							[style.background]="mode() === 'light' ? 'var(--c-primary)' : 'transparent'"
+							[style.color]="mode() === 'light' ? '#ffffff' : 'var(--c-text)'"
 						>
-							{{ activeLanguage() === 'en' ? 'BMI' : 'ІМТ' }}: {{ bmi() }}
-						</span>
+							<span class="material-symbols-outlined text-[15px]">light_mode</span>
+							<span>{{ isEn() ? 'Light' : 'Світла' }}</span>
+						</button>
+						<button
+							type="button"
+							(click)="setTheme('dark')"
+							class="theme-interactive inline-flex h-8 items-center justify-center gap-1.5 rounded-[calc(var(--radius-btn)-4px)] px-3 text-xs font-semibold"
+							[style.background]="mode() === 'dark' ? 'var(--c-primary)' : 'transparent'"
+							[style.color]="mode() === 'dark' ? '#ffffff' : 'var(--c-text)'"
+						>
+							<span class="material-symbols-outlined text-[15px]">dark_mode</span>
+							<span>{{ isEn() ? 'Dark' : 'Темна' }}</span>
+						</button>
 					</div>
 				</div>
 
-				<div class="space-y-6 p-6">
-					<!-- Weight & Height -->
-					<div class="grid gap-4 sm:grid-cols-2">
-						<div>
-							<label class="mb-1.5 block text-xs font-bold" style="color: var(--c-text-strong)">
-								{{ activeLanguage() === 'en' ? 'Body Weight (kg)' : 'Твоя вага (кг)' }}
-							</label>
-							<input
-								type="number"
-								min="35"
-								max="250"
-								step="0.5"
-								[value]="athleteProfile().bodyWeightKg"
-								(input)="updateBodyWeight($event)"
-								class="w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-3 py-2 text-sm font-bold outline-none focus:border-[color:var(--c-primary)]"
-								style="background: var(--c-bg-primary); color: var(--c-text-strong)"
-							/>
-						</div>
-
-						<div>
-							<label class="mb-1.5 block text-xs font-bold" style="color: var(--c-text-strong)">
-								{{ activeLanguage() === 'en' ? 'Height (cm)' : 'Твій зріст (см)' }}
-							</label>
-							<input
-								type="number"
-								min="120"
-								max="240"
-								step="1"
-								[value]="athleteProfile().heightCm"
-								(input)="updateHeight($event)"
-								class="w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-3 py-2 text-sm font-bold outline-none focus:border-[color:var(--c-primary)]"
-								style="background: var(--c-bg-primary); color: var(--c-text-strong)"
-							/>
-						</div>
+				<!-- Language -->
+				<div
+					class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+					style="border-color: color-mix(in srgb, var(--c-border) 25%, transparent)"
+				>
+					<div>
+						<p class="text-sm font-semibold" style="color: var(--c-text-strong)">
+							{{ 'Мова додатку' | appTranslate }}
+						</p>
+						<p class="text-xs" style="color: var(--c-text-muted)">
+							{{ isEn() ? 'Interface and workout evaluation language' : 'Мова інтерфейсу та оцінки тренувань' }}
+						</p>
 					</div>
 
-					<div class="flex flex-col gap-3 rounded-[var(--radius-btn)] border border-[var(--c-border)] p-4 sm:flex-row sm:items-center sm:justify-between" style="background: var(--c-bg-primary)">
-						<p class="text-xs leading-relaxed" style="color: var(--c-text-muted)">
-							{{
-								activeLanguage() === 'en'
-									? 'These stats and per-exercise working numbers determine what weight, reps, and sets are too high or too low for you in the Workout planner.'
-									: 'Вага, зріст і твої поточні показники у кожній вправі використовуються у вкладці «Тренування», щоб визначати завелику/замалу вагу, повтори та підходи.'
-							}}
-						</p>
+					<div
+						class="inline-grid w-full grid-cols-2 gap-1 rounded-[var(--radius-btn)] border p-1 sm:w-64"
+						style="background: var(--c-bg-primary); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+					>
 						<button
 							type="button"
-							(click)="recalculateAbilities()"
-							class="theme-interactive inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-3.5 text-xs font-bold hover:bg-[var(--c-bg-tertiary)]"
-							style="color: var(--c-text-strong)"
+							(click)="setLanguage('ua')"
+							class="theme-interactive inline-flex h-8 items-center justify-center gap-2 rounded-[calc(var(--radius-btn)-4px)] px-3 text-xs font-semibold"
+							[style.background]="activeLanguage() === 'ua' ? 'var(--c-primary)' : 'transparent'"
+							[style.color]="activeLanguage() === 'ua' ? '#ffffff' : 'var(--c-text)'"
 						>
-							<span class="material-symbols-outlined text-[16px]" style="color: var(--c-primary)">calculate</span>
-							<span>{{ activeLanguage() === 'en' ? 'Auto-scale by body' : 'Перерахувати під вагу і зріст' }}</span>
+							<img ngSrc="flags/ukraine.svg" alt="UA" width="18" height="12" class="rounded-[2px] object-cover" />
+							<span>Українська</span>
+						</button>
+						<button
+							type="button"
+							(click)="setLanguage('en')"
+							class="theme-interactive inline-flex h-8 items-center justify-center gap-2 rounded-[calc(var(--radius-btn)-4px)] px-3 text-xs font-semibold"
+							[style.background]="activeLanguage() === 'en' ? 'var(--c-primary)' : 'transparent'"
+							[style.color]="activeLanguage() === 'en' ? '#ffffff' : 'var(--c-text)'"
+						>
+							<img ngSrc="flags/united-kingdom.svg" alt="EN" width="18" height="12" class="rounded-[2px] object-cover" />
+							<span>English</span>
 						</button>
 					</div>
+				</div>
 
-					<!-- Sports Supplements Selector -->
-					<div>
-						<div class="mb-2.5 flex items-center justify-between gap-2">
-							<p class="text-xs font-bold uppercase tracking-wider" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Supplements you take (affects recovery & limits)' : 'Спортивні добавки (впливають на розрахунок)' }}
-							</p>
-							<span class="text-xs font-bold" style="color: var(--c-primary)">
-								{{ athleteProfile().supplements.length }} / {{ supplementsCatalog.length }}
-							</span>
+				<!-- Account -->
+				<div
+					class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+					style="border-color: color-mix(in srgb, var(--c-border) 25%, transparent)"
+				>
+					<div class="flex items-center gap-3">
+						<div
+							class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border"
+							style="background: var(--c-bg-tertiary); border-color: var(--c-primary)"
+						>
+							@if (authService.currentUser()?.photoURL; as photo) {
+								<img [src]="photo" alt="Avatar" class="h-full w-full object-cover" referrerpolicy="no-referrer" />
+							} @else if (authService.isAnonymous()) {
+								<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">visibility_off</span>
+							} @else {
+								<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">person</span>
+							}
 						</div>
-
-						<div class="grid gap-2.5 sm:grid-cols-2">
-							@for (sup of supplementsCatalog; track sup.id) {
-								<button
-									type="button"
-									(click)="toggleSupplement(sup.id)"
-									class="theme-interactive flex items-start gap-3 rounded-[var(--radius-btn)] border-2 p-3 text-left transition-all hover:bg-[var(--c-bg-tertiary)]"
-									[style.borderColor]="hasSupplement(sup.id) ? 'var(--c-primary)' : 'var(--c-border)'"
-									[style.background]="hasSupplement(sup.id) ? 'color-mix(in srgb, var(--c-primary) 10%, var(--c-bg-primary))' : 'var(--c-bg-primary)'"
-								>
-									<span
-										class="material-symbols-outlined mt-0.5 shrink-0 text-[20px]"
-										[style.color]="hasSupplement(sup.id) ? 'var(--c-primary)' : 'var(--c-text-muted)'"
-									>
-										{{ hasSupplement(sup.id) ? 'check_box' : 'check_box_outline_blank' }}
-									</span>
-									<div class="min-w-0">
-										<p class="text-xs font-bold" style="color: var(--c-text-strong)">
-											{{ t(sup.name) }}
-										</p>
-										<p class="mt-0.5 text-[11px] leading-snug" style="color: var(--c-text-muted)">
-											{{ t(sup.effectSummary) }}
-										</p>
-									</div>
-								</button>
+						<div class="min-w-0">
+							@if (authService.currentUser(); as user) {
+								<p class="truncate text-sm font-semibold" style="color: var(--c-text-strong)">
+									{{ user.isAnonymous ? (isEn() ? 'Anonymous Guest' : 'Анонімний гість') : (user.displayName || ('Користувач' | appTranslate)) }}
+								</p>
+								<p class="truncate text-xs" style="color: var(--c-text-muted)">
+									{{ user.isAnonymous ? ('ID: ' + user.uid.substring(0, 8) + '...') : user.email }}
+								</p>
+							} @else {
+								<p class="text-sm font-semibold" style="color: var(--c-text-strong)">
+									{{ isEn() ? 'Not signed in' : 'Гість (не авторизовано)' }}
+								</p>
+								<p class="text-xs" style="color: var(--c-text-muted)">
+									{{ isEn() ? 'Sign in to connect your account' : 'Увійдіть для привʼязки акаунту' }}
+								</p>
 							}
 						</div>
 					</div>
 
-					<!-- Muscle Group Filter -->
-					<div>
-						<p class="mb-2.5 text-xs font-bold uppercase tracking-wider" style="color: var(--c-text-muted)">
-							{{ activeLanguage() === 'en' ? 'Current Abilities per Exercise' : 'Поточні здібності для кожної вправи' }}
-						</p>
-						<div class="flex flex-wrap gap-1.5">
-							@for (group of muscleGroups; track group) {
-								<button
-									type="button"
-									(click)="selectedMuscleGroup.set(group)"
-									class="theme-interactive rounded-full border px-3 py-1 text-xs font-bold transition-all"
-									[style.borderColor]="selectedMuscleGroup() === group ? 'var(--c-primary)' : 'var(--c-border)'"
-									[style.background]="selectedMuscleGroup() === group ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
-									[style.color]="selectedMuscleGroup() === group ? '#ffffff' : 'var(--c-text)'"
-								>
-									{{ t(muscleGroupLabels[group]) }}
-								</button>
-							}
-						</div>
-					</div>
-
-					<!-- Exercises abilities list -->
-					<div class="max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
-						@for (item of abilityRows(); track item.def.id) {
-							<div
-								class="flex flex-col gap-3 rounded-[var(--radius-btn)] border border-[var(--c-border)] p-3.5 sm:flex-row sm:items-center sm:justify-between"
-								style="background: var(--c-bg-primary)"
+					<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+						@if (authService.isAnonymous()) {
+							<button
+								type="button"
+								(click)="linkGoogleAccount()"
+								class="theme-interactive inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-btn)] px-4 text-xs font-semibold text-white"
+								style="background: var(--c-primary)"
 							>
-								<div class="min-w-0">
-									<div class="flex flex-wrap items-center gap-2">
-										<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-											{{ t(item.def.name) }}
-										</p>
-										<span
-											class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
-											style="background: var(--c-bg-tertiary); color: var(--c-primary)"
-										>
-											{{ t(muscleGroupLabels[item.def.muscleGroup]) }}
-										</span>
-									</div>
-									<p class="mt-0.5 text-[11px]" style="color: var(--c-text-muted)">
-										{{ activeLanguage() === 'en' ? 'Est. 1RM' : 'Розрах. 1ПМ' }}:
-										<strong style="color: var(--c-text-strong)">
-											{{ item.est1Rm }} {{ activeLanguage() === 'en' ? 'kg' : 'кг' }}
-										</strong>
-										@if (item.def.allowsZeroWeight) {
-											<span>({{ activeLanguage() === 'en' ? 'incl. bodyweight' : 'з урахуванням ваги тіла' }})</span>
-										}
-									</p>
-								</div>
-
-								<div class="flex items-end gap-2">
-									<div class="w-24">
-										<label class="mb-1 block text-[10px] font-bold" style="color: var(--c-text-muted)">
-											{{ activeLanguage() === 'en' ? 'Weight (kg)' : 'Вага (кг)' }}
-										</label>
-										<input
-											type="number"
-											min="0"
-											max="500"
-											step="2.5"
-											[value]="item.ability.weight"
-											(input)="updateExerciseAbility(item.def.id, 'weight', $event)"
-											class="w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] px-2.5 py-1.5 text-xs font-bold outline-none focus:border-[color:var(--c-primary)]"
-											style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
-										/>
-									</div>
-
-									<div class="w-20">
-										<label class="mb-1 block text-[10px] font-bold" style="color: var(--c-text-muted)">
-											{{ activeLanguage() === 'en' ? 'Reps' : 'Повтори' }}
-										</label>
-										<input
-											type="number"
-											min="1"
-											max="100"
-											[value]="item.ability.reps"
-											(input)="updateExerciseAbility(item.def.id, 'reps', $event)"
-											class="w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] px-2.5 py-1.5 text-xs font-bold outline-none focus:border-[color:var(--c-primary)]"
-											style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
-										/>
-									</div>
-
-									<div class="w-20">
-										<label class="mb-1 block text-[10px] font-bold" style="color: var(--c-text-muted)">
-											{{ activeLanguage() === 'en' ? 'Sets' : 'Підходи' }}
-										</label>
-										<input
-											type="number"
-											min="1"
-											max="20"
-											[value]="item.ability.sets"
-											(input)="updateExerciseAbility(item.def.id, 'sets', $event)"
-											class="w-full rounded-[var(--radius-btn)] border border-[var(--c-border)] px-2.5 py-1.5 text-xs font-bold outline-none focus:border-[color:var(--c-primary)]"
-											style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
-										/>
-									</div>
-								</div>
-							</div>
+								<span class="material-symbols-outlined text-[15px]">link</span>
+								<span>{{ 'Зв\'язати з Google' | appTranslate }}</span>
+							</button>
+							<button
+								type="button"
+								(click)="authService.signOut()"
+								class="theme-interactive inline-flex h-9 items-center rounded-[var(--radius-btn)] border px-3.5 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)]"
+								style="color: var(--c-text); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
+							>
+								{{ 'Вийти' | appTranslate }}
+							</button>
+						} @else if (authService.currentUser()) {
+							<button
+								type="button"
+								(click)="authService.signOut()"
+								class="theme-interactive inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-btn)] border px-4 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)]"
+								style="color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
+							>
+								<span class="material-symbols-outlined text-[15px]">logout</span>
+								<span>{{ 'Вийти' | appTranslate }}</span>
+							</button>
+						} @else {
+							<a
+								routerLink="/login"
+								class="theme-interactive inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-btn)] px-4 text-xs font-semibold text-white"
+								style="background: var(--c-primary)"
+							>
+								<span class="material-symbols-outlined text-[15px]">login</span>
+								<span>{{ 'Увійти' | appTranslate }}</span>
+							</a>
 						}
 					</div>
 				</div>
+
+			</div>
+		</section>
+
+		<!-- 2. Body Metrics & Supplements -->
+		<section
+			class="space-y-5 rounded-[var(--radius-card)] border p-5"
+			style="background: var(--c-bg-secondary); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+		>
+			<div class="flex items-center justify-between gap-3">
+				<div>
+					<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
+						{{ isEn() ? 'Body Metrics & Supplements' : 'Параметри тіла та добавки' }}
+					</h2>
+					<p class="text-xs" style="color: var(--c-text-muted)">
+						{{ isEn() ? 'Directly affects workload limits, recovery, and rank targets' : 'Впливає на норми навантаження, відновлення та розрядні нормативи' }}
+					</p>
+				</div>
+				<span
+					class="shrink-0 rounded-full px-3 py-1 text-xs font-bold"
+					style="background: var(--c-bg-tertiary); color: var(--c-primary)"
+				>
+					{{ isEn() ? 'BMI' : 'ІМТ' }} {{ bmi() }}
+				</span>
 			</div>
 
-			<!-- Group 2: Appearance & Language (Зовнішній вигляд) -->
-			<div
-				class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] shadow-[var(--shadow-sm)]"
-				style="background: var(--c-bg-secondary)"
-			>
-				<div class="border-b-2 border-[var(--c-border)] px-6 py-4" style="background: var(--c-bg-tertiary)">
-					<div class="flex items-center gap-2.5">
-						<span class="material-symbols-outlined text-[22px]" style="color: var(--c-primary)">palette</span>
-						<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
-							{{ 'Зовнішній вигляд' | appTranslate }}
-						</h2>
-					</div>
+			<!-- 3 aligned columns -->
+			<div class="grid items-end gap-3 sm:grid-cols-3">
+				<div>
+					<label class="mb-1.5 block text-xs font-semibold" style="color: var(--c-text-muted)">
+						{{ isEn() ? 'Weight (kg)' : 'Вага тіла (кг)' }}
+					</label>
+					<input
+						type="number"
+						min="35"
+						max="250"
+						step="0.5"
+						[value]="athleteProfile().bodyWeightKg"
+						(input)="updateBodyWeight($event)"
+						class="h-10 w-full rounded-[var(--radius-btn)] border px-3 text-sm font-semibold outline-none focus:border-[color:var(--c-primary)]"
+						style="background: var(--c-bg-primary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
+					/>
 				</div>
 
-				<div class="divide-y-2 divide-[var(--c-border)] px-6">
-					<!-- Row: Theme -->
-					<div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Тема оформлення' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Choose between light and dark modes' : 'Перемикання між світлим та темним режимами' }}
-							</p>
-						</div>
-						<div class="inline-flex rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] p-1" style="background: var(--c-bg-primary)">
-							<button
-								type="button"
-								(click)="setTheme('light')"
-								class="theme-interactive flex items-center gap-2 rounded-[calc(var(--radius-btn)-4px)] px-4 py-1.5 text-xs font-bold transition-all"
-								[style.background]="mode() === 'light' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="mode() === 'light' ? '#ffffff' : 'var(--c-text)'"
-							>
-								<span class="material-symbols-outlined text-[16px]">light_mode</span>
-								<span>{{ 'Світла тема' | appTranslate }}</span>
-							</button>
-							<button
-								type="button"
-								(click)="setTheme('dark')"
-								class="theme-interactive flex items-center gap-2 rounded-[calc(var(--radius-btn)-4px)] px-4 py-1.5 text-xs font-bold transition-all"
-								[style.background]="mode() === 'dark' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="mode() === 'dark' ? '#ffffff' : 'var(--c-text)'"
-							>
-								<span class="material-symbols-outlined text-[16px]">dark_mode</span>
-								<span>{{ 'Темна тема' | appTranslate }}</span>
-							</button>
-						</div>
-					</div>
+				<div>
+					<label class="mb-1.5 block text-xs font-semibold" style="color: var(--c-text-muted)">
+						{{ isEn() ? 'Height (cm)' : 'Зріст (см)' }}
+					</label>
+					<input
+						type="number"
+						min="120"
+						max="240"
+						step="1"
+						[value]="athleteProfile().heightCm"
+						(input)="updateHeight($event)"
+						class="h-10 w-full rounded-[var(--radius-btn)] border px-3 text-sm font-semibold outline-none focus:border-[color:var(--c-primary)]"
+						style="background: var(--c-bg-primary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
+					/>
+				</div>
 
-					<!-- Row: Language -->
-					<div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Мова додатку' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Switch interface language instantly' : 'Миттєве перемикання мови сайту' }}
-							</p>
-						</div>
-						<div class="inline-flex rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] p-1" style="background: var(--c-bg-primary)">
-							<button
-								type="button"
-								(click)="setLanguage('ua')"
-								class="theme-interactive flex items-center gap-2 rounded-[calc(var(--radius-btn)-4px)] px-4 py-1.5 text-xs font-bold transition-all"
-								[style.background]="activeLanguage() === 'ua' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="activeLanguage() === 'ua' ? '#ffffff' : 'var(--c-text)'"
-							>
-								<img ngSrc="flags/ukraine.svg" alt="UA" width="20" height="14" class="rounded-[2px] object-cover" />
-								<span>Українська</span>
-							</button>
-							<button
-								type="button"
-								(click)="setLanguage('en')"
-								class="theme-interactive flex items-center gap-2 rounded-[calc(var(--radius-btn)-4px)] px-4 py-1.5 text-xs font-bold transition-all"
-								[style.background]="activeLanguage() === 'en' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="activeLanguage() === 'en' ? '#ffffff' : 'var(--c-text)'"
-							>
-								<img ngSrc="flags/united-kingdom.svg" alt="EN" width="20" height="14" class="rounded-[2px] object-cover" />
-								<span>English</span>
-							</button>
-						</div>
-					</div>
+				<button
+					type="button"
+					(click)="recalculateAbilities()"
+					class="theme-interactive inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[var(--radius-btn)] border px-3 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)]"
+					style="background: var(--c-bg-primary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
+				>
+					<span class="material-symbols-outlined text-[16px]" style="color: var(--c-primary)">calculate</span>
+					<span>{{ isEn() ? 'Scale norms to body' : 'Підігнати норми під тіло' }}</span>
+				</button>
+			</div>
 
-					<!-- Row: Density -->
-					<div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ activeLanguage() === 'en' ? 'Interface Density' : 'Щільність інтерфейсу' }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Adjust spacing for compact or comfortable view' : 'Зручний або компактний розмір відступів' }}
-							</p>
-						</div>
-						<div class="inline-flex rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] p-1" style="background: var(--c-bg-primary)">
-							<button
-								type="button"
-								(click)="setDensity('comfortable')"
-								class="theme-interactive flex items-center gap-1.5 rounded-[calc(var(--radius-btn)-4px)] px-3 py-1.5 text-xs font-bold"
-								[style.background]="density() === 'comfortable' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="density() === 'comfortable' ? '#ffffff' : 'var(--c-text)'"
+			<!-- Supplements grid -->
+			<div class="border-t pt-4" style="border-color: color-mix(in srgb, var(--c-border) 25%, transparent)">
+				<div class="mb-3 flex items-center justify-between">
+					<p class="text-xs font-semibold" style="color: var(--c-text-muted)">
+						{{ isEn() ? 'Sports supplements' : 'Спортивні добавки' }}
+					</p>
+					<span class="text-xs font-semibold" style="color: var(--c-primary)">
+						{{ athleteProfile().supplements.length }} / {{ supplementsCatalog.length }}
+					</span>
+				</div>
+
+				<div class="grid gap-2.5 sm:grid-cols-2">
+					@for (sup of supplementsCatalog; track sup.id) {
+						<button
+							type="button"
+							(click)="toggleSupplement(sup.id)"
+							class="theme-interactive flex h-full items-start gap-2.5 rounded-[var(--radius-btn)] border p-3 text-left transition-all hover:bg-[var(--c-bg-tertiary)]"
+							[style.borderColor]="hasSupplement(sup.id) ? 'var(--c-primary)' : 'color-mix(in srgb, var(--c-border) 35%, transparent)'"
+							[style.background]="hasSupplement(sup.id) ? 'color-mix(in srgb, var(--c-primary) 9%, var(--c-bg-primary))' : 'var(--c-bg-primary)'"
+						>
+							<span
+								class="material-symbols-outlined mt-0.5 shrink-0 text-[18px]"
+								[style.color]="hasSupplement(sup.id) ? 'var(--c-primary)' : 'var(--c-text-muted)'"
 							>
-								{{ activeLanguage() === 'en' ? 'Comfortable' : 'Зручна' }}
-							</button>
-							<button
-								type="button"
-								(click)="setDensity('compact')"
-								class="theme-interactive flex items-center gap-1.5 rounded-[calc(var(--radius-btn)-4px)] px-3 py-1.5 text-xs font-bold"
-								[style.background]="density() === 'compact' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="density() === 'compact' ? '#ffffff' : 'var(--c-text)'"
-							>
-								{{ activeLanguage() === 'en' ? 'Compact' : 'Компактна' }}
-							</button>
-						</div>
-					</div>
+								{{ hasSupplement(sup.id) ? 'check_circle' : 'radio_button_unchecked' }}
+							</span>
+							<div class="min-w-0">
+								<p class="text-xs font-semibold" style="color: var(--c-text-strong)">
+									{{ t(sup.name) }}
+								</p>
+								<p class="mt-0.5 text-[11px] leading-snug" style="color: var(--c-text-muted)">
+									{{ t(sup.effectSummary) }}
+								</p>
+							</div>
+						</button>
+					}
+				</div>
+			</div>
+		</section>
+
+		<!-- 3. Per-Exercise Abilities -->
+		<section
+			class="space-y-4 rounded-[var(--radius-card)] border p-5"
+			style="background: var(--c-bg-secondary); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+		>
+			<div>
+				<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
+					{{ isEn() ? 'Exercise Abilities' : 'Здібності у вправах' }}
+				</h2>
+				<p class="text-xs" style="color: var(--c-text-muted)">
+					{{ isEn() ? 'Set your working weight, reps, and sets for each exercise separately.' : 'Вкажи свою робочу вагу, повтори та підходи для кожної вправи окремо.' }}
+				</p>
+			</div>
+
+			<!-- Muscle filter -->
+			<div class="flex flex-wrap gap-1.5">
+				@for (group of muscleGroups; track group) {
+					<button
+						type="button"
+						(click)="selectedMuscleGroup.set(group)"
+						class="theme-interactive rounded-full border px-3 py-1 text-xs font-semibold"
+						[style.borderColor]="selectedMuscleGroup() === group ? 'var(--c-primary)' : 'color-mix(in srgb, var(--c-border) 35%, transparent)'"
+						[style.background]="selectedMuscleGroup() === group ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
+						[style.color]="selectedMuscleGroup() === group ? '#ffffff' : 'var(--c-text)'"
+					>
+						{{ t(muscleGroupLabels[group]) }}
+					</button>
+				}
+			</div>
+
+			<!-- Column header (desktop alignment) -->
+			<div
+				class="hidden items-center justify-between gap-4 border-b px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider sm:flex"
+				style="color: var(--c-text-muted); border-color: color-mix(in srgb, var(--c-border) 25%, transparent)"
+			>
+				<span class="flex-1">{{ isEn() ? 'Exercise' : 'Вправа' }}</span>
+				<div class="grid w-64 shrink-0 grid-cols-3 gap-2 text-center">
+					<span>{{ isEn() ? 'Weight' : 'Вага (кг)' }}</span>
+					<span>{{ isEn() ? 'Reps' : 'Повтори' }}</span>
+					<span>{{ isEn() ? 'Sets' : 'Підходи' }}</span>
 				</div>
 			</div>
 
-			<!-- Group 3: Account & Security (Акаунт та безпека) -->
-			<div
-				class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] shadow-[var(--shadow-sm)]"
-				style="background: var(--c-bg-secondary)"
-			>
-				<div class="border-b-2 border-[var(--c-border)] px-6 py-4" style="background: var(--c-bg-tertiary)">
-					<div class="flex items-center gap-2.5">
-						<span class="material-symbols-outlined text-[22px]" style="color: var(--c-primary)">shield_person</span>
-						<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
-							{{ 'Акаунт та безпека' | appTranslate }}
-						</h2>
-					</div>
-				</div>
+			<!-- Exercise rows -->
+			<div class="max-h-[26rem] space-y-2 overflow-y-auto pr-1">
+				@for (item of abilityRows(); track item.def.id) {
+					<div
+						class="flex flex-col gap-3 rounded-[var(--radius-btn)] border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+						style="background: var(--c-bg-primary); border-color: color-mix(in srgb, var(--c-border) 30%, transparent)"
+					>
+						<div class="min-w-0 flex-1">
+							<p class="truncate text-sm font-semibold" style="color: var(--c-text-strong)">
+								{{ t(item.def.name) }}
+							</p>
+							<p class="text-[11px]" style="color: var(--c-text-muted)">
+								{{ t(muscleGroupLabels[item.def.muscleGroup]) }} ·
+								{{ isEn() ? '1RM' : '1ПМ' }} ~{{ item.est1Rm }} {{ isEn() ? 'kg' : 'кг' }}
+							</p>
+						</div>
 
-				<div class="divide-y-2 divide-[var(--c-border)] px-6">
-					<!-- Profile Summary Row -->
-					<div class="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-						<div class="flex items-center gap-4">
-							<div
-								class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--c-primary)] shadow-sm"
-								style="background: var(--c-bg-tertiary)"
-							>
-								@if (authService.currentUser()?.photoURL; as photo) {
-									<img [src]="photo" alt="Avatar" class="h-full w-full object-cover" referrerpolicy="no-referrer" />
-								} @else if (authService.isAnonymous()) {
-									<span class="material-symbols-outlined text-[26px]" style="color: var(--c-primary)">visibility_off</span>
-								} @else {
-									<span class="material-symbols-outlined text-[26px]" style="color: var(--c-primary)">person</span>
-								}
+						<div class="grid w-full grid-cols-3 gap-2 sm:w-64 sm:shrink-0">
+							<div>
+								<label class="mb-1 block text-[10px] font-semibold sm:hidden" style="color: var(--c-text-muted)">
+									{{ isEn() ? 'Weight' : 'Вага' }}
+								</label>
+								<input
+									type="number"
+									min="0"
+									max="500"
+									step="2.5"
+									[value]="item.ability.weight"
+									(input)="updateExerciseAbility(item.def.id, 'weight', $event)"
+									class="h-9 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)]"
+									style="background: var(--c-bg-secondary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 35%, transparent)"
+								/>
 							</div>
 							<div>
-								@if (authService.currentUser(); as user) {
-									<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-										{{ user.isAnonymous ? (activeLanguage() === 'en' ? 'Anonymous Guest' : 'Анонімний гість') : (user.displayName || 'Користувач') }}
-									</p>
-									<p class="text-xs" style="color: var(--c-text-muted)">
-										{{ user.isAnonymous ? ('ID: ' + user.uid.substring(0, 8) + '...') : user.email }}
-									</p>
-								} @else {
-									<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-										{{ activeLanguage() === 'en' ? 'Guest (Not signed in)' : 'Гість (Не авторизовано)' }}
-									</p>
-									<p class="text-xs" style="color: var(--c-text-muted)">
-										{{ activeLanguage() === 'en' ? 'Sign in to sync your progress' : 'Увійдіть для синхронізації тренувань' }}
-									</p>
-								}
+								<label class="mb-1 block text-[10px] font-semibold sm:hidden" style="color: var(--c-text-muted)">
+									{{ isEn() ? 'Reps' : 'Повтори' }}
+								</label>
+								<input
+									type="number"
+									min="1"
+									max="100"
+									[value]="item.ability.reps"
+									(input)="updateExerciseAbility(item.def.id, 'reps', $event)"
+									class="h-9 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)]"
+									style="background: var(--c-bg-secondary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 35%, transparent)"
+								/>
+							</div>
+							<div>
+								<label class="mb-1 block text-[10px] font-semibold sm:hidden" style="color: var(--c-text-muted)">
+									{{ isEn() ? 'Sets' : 'Підходи' }}
+								</label>
+								<input
+									type="number"
+									min="1"
+									max="20"
+									[value]="item.ability.sets"
+									(input)="updateExerciseAbility(item.def.id, 'sets', $event)"
+									class="h-9 w-full rounded-[var(--radius-btn)] border px-2 text-center text-xs font-semibold outline-none focus:border-[color:var(--c-primary)]"
+									style="background: var(--c-bg-secondary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 35%, transparent)"
+								/>
 							</div>
 						</div>
-
-						<div class="flex items-center gap-2">
-							@if (authService.isAnonymous()) {
-								<button
-									type="button"
-									(click)="linkGoogleAccount()"
-									class="theme-interactive theme-focus inline-flex h-9 items-center gap-2 rounded-[var(--radius-btn)] px-4 text-xs font-bold text-white shadow-sm"
-									style="background: var(--c-primary)"
-								>
-									<span class="material-symbols-outlined text-[16px]">link</span>
-									<span>{{ 'Зв\'язати з Google' | appTranslate }}</span>
-								</button>
-								<button
-									type="button"
-									(click)="authService.signOut()"
-									class="theme-interactive inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-3 text-xs font-bold"
-									style="color: var(--c-text)"
-								>
-									{{ 'Вийти' | appTranslate }}
-								</button>
-							} @else if (authService.currentUser()) {
-								<button
-									type="button"
-									(click)="authService.signOut()"
-									class="theme-interactive theme-focus inline-flex h-9 items-center gap-2 rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-4 text-xs font-bold"
-									style="color: var(--c-text-strong)"
-								>
-									<span class="material-symbols-outlined text-[16px]">logout</span>
-									<span>{{ 'Вийти' | appTranslate }}</span>
-								</button>
-							} @else {
-								<a
-									routerLink="/login"
-									class="theme-interactive theme-focus inline-flex h-9 items-center gap-2 rounded-[var(--radius-btn)] px-5 text-xs font-bold text-white"
-									style="background: var(--c-primary)"
-								>
-									{{ 'Увійти' | appTranslate }}
-								</a>
-							}
-						</div>
 					</div>
+				}
+			</div>
+		</section>
 
-					<!-- Auto save session toggle -->
-					<div class="flex items-center justify-between py-4">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ activeLanguage() === 'en' ? 'Remember login session' : 'Зберігати сесію входу' }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Stay signed in across browser sessions' : 'Не запитувати вхід повторно при відкритті сайту' }}
-							</p>
-						</div>
-						<button
-							type="button"
-							(click)="toggleSetting('rememberSession')"
-							class="theme-interactive relative h-6 w-11 rounded-full transition-colors"
-							[style.background]="settings().rememberSession ? 'var(--c-primary)' : 'var(--c-border)'"
-						>
-							<span
-								class="inline-block h-4 w-4 rounded-full bg-white transition-transform"
-								[style.transform]="settings().rememberSession ? 'translateX(12px)' : 'translateX(-10px)'"
-							></span>
-						</button>
-					</div>
-				</div>
+		<!-- 4. Minimalist Data & App Footer -->
+		<section
+			class="flex flex-col gap-3 rounded-[var(--radius-card)] border px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+			style="background: var(--c-bg-secondary); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+		>
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					(click)="resetAthleteProfile()"
+					class="theme-interactive inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-btn)] border px-3 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)]"
+					style="color: var(--c-text); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+				>
+					<span class="material-symbols-outlined text-[15px]">restart_alt</span>
+					<span>{{ isEn() ? 'Reset abilities' : 'Скинути здібності' }}</span>
+				</button>
+
+				<button
+					type="button"
+					(click)="clearLocalCache()"
+					class="theme-interactive inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-btn)] border px-3 text-xs font-semibold hover:bg-[var(--c-bg-tertiary)]"
+					style="color: var(--c-text); border-color: color-mix(in srgb, var(--c-border) 40%, transparent)"
+				>
+					<span class="material-symbols-outlined text-[15px]">cleaning_services</span>
+					<span>{{ 'Очистити кеш' | appTranslate }}</span>
+				</button>
 			</div>
 
-			<!-- Group 4: Workout Preferences (Параметри тренувань) -->
-			<div
-				class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] shadow-[var(--shadow-sm)]"
-				style="background: var(--c-bg-secondary)"
-			>
-				<div class="border-b-2 border-[var(--c-border)] px-6 py-4" style="background: var(--c-bg-tertiary)">
-					<div class="flex items-center gap-2.5">
-						<span class="material-symbols-outlined text-[22px]" style="color: var(--c-primary)">fitness_center</span>
-						<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
-							{{ 'Параметри тренувань' | appTranslate }}
-						</h2>
-					</div>
-				</div>
+			<span class="text-xs font-semibold" style="color: var(--c-text-muted)">
+				MySport · v22.0.1
+			</span>
+		</section>
 
-				<div class="divide-y-2 divide-[var(--c-border)] px-6">
-					<!-- Units of measurement -->
-					<div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Одиниці вимірювання' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Used for weight lifting and progress' : 'Для ваги у вправах та відстеження результатів' }}
-							</p>
-						</div>
-						<div class="inline-flex rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] p-1" style="background: var(--c-bg-primary)">
-							<button
-								type="button"
-								(click)="setWeightUnit('kg')"
-								class="theme-interactive rounded-[calc(var(--radius-btn)-4px)] px-3 py-1.5 text-xs font-bold"
-								[style.background]="settings().weightUnit === 'kg' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="settings().weightUnit === 'kg' ? '#ffffff' : 'var(--c-text)'"
-							>
-								{{ activeLanguage() === 'en' ? 'Kilograms (kg)' : 'Кілограми (кг)' }}
-							</button>
-							<button
-								type="button"
-								(click)="setWeightUnit('lbs')"
-								class="theme-interactive rounded-[calc(var(--radius-btn)-4px)] px-3 py-1.5 text-xs font-bold"
-								[style.background]="settings().weightUnit === 'lbs' ? 'var(--c-primary)' : 'transparent'"
-								[style.color]="settings().weightUnit === 'lbs' ? '#ffffff' : 'var(--c-text)'"
-							>
-								{{ activeLanguage() === 'en' ? 'Pounds (lbs)' : 'Фунти (lbs)' }}
-							</button>
-						</div>
-					</div>
-
-					<!-- Rest Timer default -->
-					<div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Таймер відпочинку' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Default pause between sets' : 'Стандартний час відпочинку між підходами' }}
-							</p>
-						</div>
-						<div class="inline-flex rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] p-1" style="background: var(--c-bg-primary)">
-							@for (timer of [45, 60, 90, 120]; track timer) {
-								<button
-									type="button"
-									(click)="setRestTimer(timer)"
-									class="theme-interactive rounded-[calc(var(--radius-btn)-4px)] px-2.5 py-1.5 text-xs font-bold"
-									[style.background]="settings().restTimerSeconds === timer ? 'var(--c-primary)' : 'transparent'"
-									[style.color]="settings().restTimerSeconds === timer ? '#ffffff' : 'var(--c-text)'"
-								>
-									{{ timer }}s
-								</button>
-							}
-						</div>
-					</div>
-
-					<!-- Sound cues toggle -->
-					<div class="flex items-center justify-between py-4">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Звукові сигнали' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Play audio chime when countdown ends' : 'Сигнал по завершенню таймера відпочинку' }}
-							</p>
-						</div>
-						<button
-							type="button"
-							(click)="toggleSetting('soundCues')"
-							class="theme-interactive relative h-6 w-11 rounded-full transition-colors"
-							[style.background]="settings().soundCues ? 'var(--c-primary)' : 'var(--c-border)'"
-						>
-							<span
-								class="inline-block h-4 w-4 rounded-full bg-white transition-transform"
-								[style.transform]="settings().soundCues ? 'translateX(12px)' : 'translateX(-10px)'"
-							></span>
-						</button>
-					</div>
-
-					<!-- Auto advance exercise -->
-					<div class="flex items-center justify-between py-4">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ activeLanguage() === 'en' ? 'Auto-advance exercises' : 'Автоперехід до наступної вправи' }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Automatically switch to next exercise after last set' : 'Переходити далі після останнього підходу' }}
-							</p>
-						</div>
-						<button
-							type="button"
-							(click)="toggleSetting('autoAdvance')"
-							class="theme-interactive relative h-6 w-11 rounded-full transition-colors"
-							[style.background]="settings().autoAdvance ? 'var(--c-primary)' : 'var(--c-border)'"
-						>
-							<span
-								class="inline-block h-4 w-4 rounded-full bg-white transition-transform"
-								[style.transform]="settings().autoAdvance ? 'translateX(12px)' : 'translateX(-10px)'"
-							></span>
-						</button>
-					</div>
-				</div>
-			</div>
-
-			<!-- Group 5: Notifications (Сповіщення) -->
-			<div
-				class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] shadow-[var(--shadow-sm)]"
-				style="background: var(--c-bg-secondary)"
-			>
-				<div class="border-b-2 border-[var(--c-border)] px-6 py-4" style="background: var(--c-bg-tertiary)">
-					<div class="flex items-center gap-2.5">
-						<span class="material-symbols-outlined text-[22px]" style="color: var(--c-primary)">notifications</span>
-						<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
-							{{ 'Сповіщення' | appTranslate }}
-						</h2>
-					</div>
-				</div>
-
-				<div class="divide-y-2 divide-[var(--c-border)] px-6">
-					<!-- Reminders -->
-					<div class="flex items-center justify-between py-4">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Нагадування про тренування' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Receive push alerts before planned workout' : 'Сповіщення перед запланованими тренуваннями' }}
-							</p>
-						</div>
-						<button
-							type="button"
-							(click)="toggleSetting('workoutReminders')"
-							class="theme-interactive relative h-6 w-11 rounded-full transition-colors"
-							[style.background]="settings().workoutReminders ? 'var(--c-primary)' : 'var(--c-border)'"
-						>
-							<span
-								class="inline-block h-4 w-4 rounded-full bg-white transition-transform"
-								[style.transform]="settings().workoutReminders ? 'translateX(12px)' : 'translateX(-10px)'"
-							></span>
-						</button>
-					</div>
-
-					<!-- Weekly email summary -->
-					<div class="flex items-center justify-between py-4">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Тижневий звіт на Email' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Summary of sets, records, and training streak' : 'Підсумок підходів, ваги та серії тренувань за тиждень' }}
-							</p>
-						</div>
-						<button
-							type="button"
-							(click)="toggleSetting('weeklySummary')"
-							class="theme-interactive relative h-6 w-11 rounded-full transition-colors"
-							[style.background]="settings().weeklySummary ? 'var(--c-primary)' : 'var(--c-border)'"
-						>
-							<span
-								class="inline-block h-4 w-4 rounded-full bg-white transition-transform"
-								[style.transform]="settings().weeklySummary ? 'translateX(12px)' : 'translateX(-10px)'"
-							></span>
-						</button>
-					</div>
-				</div>
-			</div>
-
-			<!-- Group 6: Data & Privacy (Дані та конфіденційність) -->
-			<div
-				class="overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] shadow-[var(--shadow-sm)]"
-				style="background: var(--c-bg-secondary)"
-			>
-				<div class="border-b-2 border-[var(--c-border)] px-6 py-4" style="background: var(--c-bg-tertiary)">
-					<div class="flex items-center gap-2.5">
-						<span class="material-symbols-outlined text-[22px]" style="color: var(--c-primary)">database</span>
-						<h2 class="text-base font-bold" style="color: var(--c-text-strong)">
-							{{ 'Дані та конфіденційність' | appTranslate }}
-						</h2>
-					</div>
-				</div>
-
-				<div class="divide-y-2 divide-[var(--c-border)] px-6">
-					<!-- Clear Cache -->
-					<div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Очистити кеш' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								{{ activeLanguage() === 'en' ? 'Free up local browser storage and temporary assets' : 'Звільнити місце в браузері та скинути тимчасові дані' }}
-							</p>
-						</div>
-						<button
-							type="button"
-							(click)="clearLocalCache()"
-							class="theme-interactive inline-flex h-9 items-center justify-center gap-2 rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-4 text-xs font-bold transition-all hover:bg-[var(--c-bg-tertiary)]"
-							style="color: var(--c-text-strong)"
-						>
-							<span class="material-symbols-outlined text-[16px]">cleaning_services</span>
-							<span>{{ 'Очистити кеш' | appTranslate }}</span>
-						</button>
-					</div>
-
-					<!-- Version Info -->
-					<div class="flex items-center justify-between py-4">
-						<div>
-							<p class="text-sm font-bold" style="color: var(--c-text-strong)">
-								{{ 'Версія додатку' | appTranslate }}
-							</p>
-							<p class="text-xs" style="color: var(--c-text-muted)">
-								MySport Web Platform
-							</p>
-						</div>
-						<span class="rounded-full border-2 border-[var(--c-border)] bg-[var(--c-bg-tertiary)] px-3 py-1 text-xs font-bold" style="color: var(--c-primary)">
-							v22.0.1
-						</span>
-					</div>
-				</div>
-			</div>
-
-		</div>
 	</div>
 </div>
