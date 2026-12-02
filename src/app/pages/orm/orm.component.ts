@@ -30,10 +30,10 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 						<p class="mb-2 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
 							{{ 'Швидкий вибір' | appTranslate }}
 						</p>
-						<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+						<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 							@for (exercise of exercises; track exercise) {
 								<button
-									class="theme-interactive min-h-10 rounded-full border-2 px-3.5 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+									class="theme-interactive min-h-10 rounded-full border-2 px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
 									[style.borderColor]="selectedExercise() === exercise ? 'var(--c-primary)' : 'var(--c-border)'"
 									[style.background]="selectedExercise() === exercise ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
 									[style.color]="selectedExercise() === exercise ? '#fff' : 'var(--c-text)'"
@@ -83,10 +83,10 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 						<p class="mb-2 text-xs font-semibold uppercase tracking-wider" style="color: var(--c-text-muted)">
 							{{ 'Формула' | appTranslate }}
 						</p>
-						<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+						<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 							@for (f of formulaOptions; track f.value) {
 								<button
-									class="theme-interactive min-h-10 rounded-full border-2 px-4 py-1.5 text-xs font-semibold transition-all sm:text-sm"
+									class="theme-interactive min-h-10 rounded-full border-2 px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm"
 									[style.borderColor]="formula() === f.value ? 'var(--c-primary)' : 'var(--c-border)'"
 									[style.background]="formula() === f.value ? 'var(--c-primary)' : 'var(--c-bg-primary)'"
 									[style.color]="formula() === f.value ? '#fff' : 'var(--c-text)'"

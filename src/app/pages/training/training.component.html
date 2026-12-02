@@ -141,10 +141,10 @@
 					</div>
 
 					<!-- Row 1: Calendar + Exercise Picker -->
-					<div class="grid gap-6 lg:grid-cols-12">
+					<div class="grid gap-6 md:grid-cols-12">
 
 						<!-- Calendar column -->
-						<div class="lg:col-span-5">
+						<div class="md:col-span-5">
 							<div class="mb-3 flex items-center justify-between">
 								<div class="flex items-center gap-2">
 									<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">calendar_month</span>
@@ -206,7 +206,7 @@
 										<button
 											type="button"
 											(click)="selectDate(day.dateStr)"
-											class="theme-interactive relative flex h-10 flex-col items-center justify-center rounded-[var(--radius-btn)] text-xs font-bold transition-all"
+											class="theme-interactive relative flex h-9 flex-col items-center justify-center rounded-[var(--radius-btn)] text-xs font-bold transition-all sm:h-10"
 											[style.background]="
 												selectedDate() === day.dateStr
 													? 'var(--c-primary)'
@@ -237,7 +237,7 @@
 						</div>
 
 						<!-- Exercise picker column -->
-						<div class="lg:col-span-7">
+						<div class="md:col-span-7">
 							<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 								<div class="flex items-center gap-2">
 									<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">list_alt</span>
@@ -271,7 +271,7 @@
 								</div>
 
 								<!-- Exercise catalog grid -->
-								<div class="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+								<div class="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 md:max-h-72">
 									@for (item of filteredExercises(); track item.def.id) {
 										<button
 											type="button"

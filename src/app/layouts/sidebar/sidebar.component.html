@@ -1,6 +1,6 @@
-<!-- Mobile compact top bar (< lg) -->
+<!-- Mobile portrait compact top bar -->
 <header
-	class="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b px-4 backdrop-blur-md lg:hidden"
+	class="mobile-topbar fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b px-4 backdrop-blur-md"
 	style="background: color-mix(in srgb, var(--c-bg-secondary) 92%, transparent); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
 >
 	<a routerLink="/" class="inline-flex items-center gap-2.5">
@@ -31,9 +31,9 @@
 	</button>
 </header>
 
-<!-- Mobile bottom navigation bar (< lg) -->
+<!-- Mobile portrait bottom navigation bar -->
 <nav
-	class="fixed inset-x-0 bottom-0 z-40 border-t px-2 pt-1 pb-[calc(0.35rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+	class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t px-2 pt-1 pb-[calc(0.35rem+env(safe-area-inset-bottom))] backdrop-blur-md"
 	style="background: color-mix(in srgb, var(--c-bg-secondary) 95%, transparent); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
 	[attr.aria-label]="isEn() ? 'Main navigation' : 'Головна навігація'"
 >
@@ -47,7 +47,7 @@
 					class="nav-link flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-btn)] px-1 py-1 text-[10px] font-semibold transition-all"
 				>
 					<span class="material-symbols-outlined text-[21px]">{{ item.icon }}</span>
-					<span class="truncate max-w-full">
+					<span class="max-w-full truncate">
 						{{ item.mobileLabelKey === 'ОПМ' ? (isEn() ? '1RM' : 'ОПМ') : item.mobileLabelKey === 'Налашт.' ? (isEn() ? 'Settings' : 'Налашт.') : (item.labelKey | appTranslate) }}
 					</span>
 				</a>
@@ -73,7 +73,7 @@
 				} @else {
 					<span class="material-symbols-outlined text-[21px]">person</span>
 				}
-				<span class="truncate max-w-full">
+				<span class="max-w-full truncate">
 					{{ (authService.currentUser() ? 'Профіль' : 'Увійти') | appTranslate }}
 				</span>
 			</a>
@@ -81,18 +81,18 @@
 	</ul>
 </nav>
 
-<!-- Desktop left sidebar (>= lg) -->
+<!-- Landscape mobile slim rail & Desktop left sidebar -->
 <nav
-	class="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col items-stretch gap-2 border-r-2 border-[var(--c-border)] px-3 py-4 lg:flex"
+	class="side-rail fixed inset-y-0 left-0 z-40 flex-col gap-1.5 overflow-y-auto border-r-2 border-[var(--c-border)] px-2 py-3 lg:gap-2 lg:px-3 lg:py-4"
 	style="background: var(--c-bg-secondary)"
 >
 	<!-- Logo -->
 	<a
 		routerLink="/"
-		class="mb-4 flex shrink-0 items-center justify-start gap-3 rounded-[var(--radius-card)] px-3 py-2"
+		class="mb-1 flex shrink-0 items-center justify-center gap-3 rounded-[var(--radius-card)] p-1.5 lg:mb-4 lg:justify-start lg:px-3 lg:py-2"
 	>
 		<img
-			class="h-8 w-auto"
+			class="h-7 w-auto lg:h-8"
 			ngSrc="logo.png"
 			width="1024"
 			height="558"
@@ -100,7 +100,7 @@
 			priority
 		/>
 		<span
-			class="text-sm font-black tracking-widest uppercase"
+			class="side-rail-label text-sm font-black tracking-widest uppercase"
 			style="color: var(--c-primary)"
 		>MySport</span>
 	</a>
@@ -113,24 +113,38 @@
 					[routerLink]="item.path"
 					[routerLinkActiveOptions]="{ exact: item.exact }"
 					routerLinkActive="nav-active"
-					class="nav-link group flex h-11 items-center justify-start gap-3 rounded-[var(--radius-btn)] px-3 text-sm font-semibold transition-all"
+					[title]="item.labelKey | appTranslate"
+					class="nav-link group flex h-10 items-center justify-center gap-3 rounded-[var(--radius-btn)] px-2 text-sm font-semibold transition-all lg:h-11 lg:justify-start lg:px-3"
 				>
 					<span class="material-symbols-outlined shrink-0 text-[22px]">{{ item.icon }}</span>
-					<span>{{ item.labelKey | appTranslate }}</span>
+					<span class="side-rail-label">{{ item.labelKey | appTranslate }}</span>
 				</a>
 			</li>
 		}
 	</ul>
 
+	<!-- Theme toggle in landscape mobile rail -->
+	<button
+		type="button"
+		(click)="toggleTheme()"
+		[attr.aria-label]="mode() === 'dark' ? (isEn() ? 'Switch to light mode' : 'Увімкнути світлу тему') : (isEn() ? 'Switch to dark mode' : 'Увімкнути темну тему')"
+		class="landscape-only-control theme-interactive h-9 w-9 shrink-0 items-center justify-center rounded-full border hover:bg-[var(--c-bg-tertiary)]"
+		style="background: var(--c-bg-primary); color: var(--c-text-strong); border-color: color-mix(in srgb, var(--c-border) 45%, transparent)"
+	>
+		<span class="material-symbols-outlined text-[18px]">
+			{{ mode() === 'dark' ? 'light_mode' : 'dark_mode' }}
+		</span>
+	</button>
+
 	<!-- Bottom: Profile photo & link -->
-	<div class="self-stretch border-t-2 border-[var(--c-border)] pt-3">
+	<div class="self-stretch border-t-2 border-[var(--c-border)] pt-2 lg:pt-3">
 		<a
 			[routerLink]="authService.currentUser() ? '/profile' : '/login'"
-			class="theme-interactive group flex items-center justify-start gap-3 rounded-[var(--radius-btn)] px-2 py-1.5 transition-all hover:bg-[var(--c-bg-tertiary)]"
+			class="theme-interactive group flex items-center justify-center gap-3 rounded-[var(--radius-btn)] p-1 transition-all hover:bg-[var(--c-bg-tertiary)] lg:justify-start lg:px-2 lg:py-1.5"
 			[title]="authService.currentUser()?.displayName || ('Профіль' | appTranslate)"
 		>
 			<div
-				class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--c-primary)] shadow-sm"
+				class="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--c-primary)] shadow-sm lg:h-10 lg:w-10"
 				style="background: var(--c-bg-tertiary)"
 			>
 				@if (authService.currentUser()?.photoURL; as photo) {
@@ -141,9 +155,9 @@
 						referrerpolicy="no-referrer"
 					/>
 				} @else if (authService.isAnonymous()) {
-					<span class="material-symbols-outlined text-[22px]" style="color: var(--c-primary)">visibility_off</span>
+					<span class="material-symbols-outlined text-[20px] lg:text-[22px]" style="color: var(--c-primary)">visibility_off</span>
 				} @else {
-					<span class="material-symbols-outlined text-[24px]" style="color: var(--c-primary)">person</span>
+					<span class="material-symbols-outlined text-[22px] lg:text-[24px]" style="color: var(--c-primary)">person</span>
 				}
 
 				@if (authService.currentUser()) {
@@ -154,7 +168,7 @@
 				}
 			</div>
 
-			<div class="min-w-0 flex-1">
+			<div class="side-rail-label min-w-0 flex-1">
 				@if (authService.currentUser(); as user) {
 					@if (user.isAnonymous) {
 						<p class="truncate text-xs leading-tight font-bold" style="color: var(--c-text-strong)">
