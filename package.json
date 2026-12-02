@@ -4,7 +4,11 @@
 	"scripts": {
 		"start": "ng serve",
 		"build": "ng build --configuration=production && node tools/seo/generate-static-seo.mjs",
-		"deploy:firebase": "npm run build && npx firebase-tools deploy --only hosting"
+		"deploy:firebase": "npm run build && npx firebase-tools deploy --only hosting",
+		"cap:sync": "npx cap sync",
+		"cap:build": "npm run build && npx cap sync",
+		"cap:android": "npm run cap:build && npx cap open android",
+		"cap:run:android": "npm run cap:build && npx cap run android"
 	},
 	"dependencies": {
 		"@angular/common": "22.2.1",
@@ -15,6 +19,7 @@
 		"@angular/platform-server": "22.2.1",
 		"@angular/router": "22.2.1",
 		"@angular/ssr": "22.2.2",
+		"@capacitor/core": "^9.0.0",
 		"@wawjs/ngx-core": "22.0.9",
 		"@wawjs/ngx-default": "22.0.3",
 		"@wawjs/ngx-translate": "22.0.9",
@@ -28,6 +33,8 @@
 		"@angular/build": "22.2.2",
 		"@angular/cli": "22.2.2",
 		"@angular/compiler-cli": "22.2.1",
+		"@capacitor/android": "^9.0.0",
+		"@capacitor/cli": "^9.0.0",
 		"@tailwindcss/postcss": "4.1.12",
 		"@types/express": "5.0.1",
 		"@types/node": "25.9.3",
