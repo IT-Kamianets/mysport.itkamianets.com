@@ -6,6 +6,8 @@ import {
 	EXERCISE_MAP,
 	ExerciseAbility,
 	ExerciseDefinition,
+	SUPPLEMENTS_MAP,
+	SupplementId,
 } from '../../pages/training/training.model';
 
 const STORAGE_KEY = 'mysport_athlete_profile_v1';
@@ -27,6 +29,22 @@ export class AthleteProfileService {
 				...current,
 				bodyWeightKg: safeWeight,
 				heightCm: safeHeight,
+			};
+			this._persist(updated);
+			return updated;
+		});
+	}
+
+	toggleSupplement(supplementId: SupplementId): void {
+		this.profile.update((current) => {
+			const exists = current.supplements.includes(supplementId);
+			const nextSupplements = exists
+				? current.supplements.filter((id) => id !== supplementId)
+				: [...current.supplements, supplementId];
+
+			const updated: AthleteProfile = {
+				...current,
+				supplements: nextSupplements,
 			};
 			this._persist(updated);
 			return updated;
@@ -96,6 +114,7 @@ export class AthleteProfileService {
 		const fresh: AthleteProfile = {
 			bodyWeightKg: DEFAULT_BODY_WEIGHT_KG,
 			heightCm: DEFAULT_HEIGHT_CM,
+			supplements: [],
 			abilities: buildScaledAbilities(DEFAULT_BODY_WEIGHT_KG, DEFAULT_HEIGHT_CM),
 		};
 		this.profile.set(fresh);
@@ -106,6 +125,7 @@ export class AthleteProfileService {
 		const defaults: AthleteProfile = {
 			bodyWeightKg: DEFAULT_BODY_WEIGHT_KG,
 			heightCm: DEFAULT_HEIGHT_CM,
+			supplements: [],
 			abilities: buildScaledAbilities(DEFAULT_BODY_WEIGHT_KG, DEFAULT_HEIGHT_CM),
 		};
 
@@ -147,9 +167,17 @@ export class AthleteProfileService {
 				}
 			}
 
+			const supplements = Array.isArray(parsed.supplements)
+				? parsed.supplements.filter(
+						(id): id is SupplementId =>
+							typeof id === 'string' && id in SUPPLEMENTS_MAP,
+					)
+				: [];
+
 			return {
 				bodyWeightKg,
 				heightCm,
+				supplements,
 				abilities: mergedAbilities,
 			};
 		} catch {

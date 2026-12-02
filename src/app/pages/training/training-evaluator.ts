@@ -9,7 +9,15 @@ import {
 	ExerciseAssessment,
 	ExerciseDefinition,
 	LocalizedText,
+	MUSCLE_GROUPS_ORDER,
+	MUSCLE_GROUP_LABELS,
+	MuscleFatigueInfo,
+	MuscleGroup,
 	QualityLevel,
+	RecoverySnapshot,
+	SUPPLEMENTS_MAP,
+	SavedWorkout,
+	SupplementDefinition,
 	WorkoutAssessment,
 	WorkoutExerciseEntry,
 } from './training.model';
@@ -19,6 +27,154 @@ const STATUS_LABELS: Record<QualityLevel, LocalizedText> = {
 	warning: { ua: 'Можна покращити', en: 'Needs tweaking' },
 	bad: { ua: 'Поганий варіант', en: 'Poor choice' },
 };
+
+const SYNERGIST_MAP: Partial<Record<MuscleGroup, { group: MuscleGroup; factor: number }[]>> = {
+	chest: [
+		{ group: 'triceps', factor: 0.35 },
+		{ group: 'delts', factor: 0.35 },
+	],
+	lats: [
+		{ group: 'biceps', factor: 0.35 },
+		{ group: 'brachioradialis', factor: 0.35 },
+	],
+	'mid-back': [
+		{ group: 'biceps', factor: 0.3 },
+		{ group: 'brachioradialis', factor: 0.35 },
+		{ group: 'lower-back', factor: 0.25 },
+	],
+	'lower-back': [{ group: 'hamstrings', factor: 0.4 }],
+	quads: [
+		{ group: 'lower-back', factor: 0.35 },
+		{ group: 'hamstrings', factor: 0.3 },
+	],
+	hamstrings: [{ group: 'lower-back', factor: 0.35 }],
+	delts: [{ group: 'triceps', factor: 0.3 }],
+};
+
+export interface SupplementModifiers {
+	activeSupplements: SupplementDefinition[];
+	strengthBonusPct: number;
+	repToleranceBonus: number;
+	recoveryBoostPct: number;
+	extraSetsTolerance: number;
+	hasPreworkout: boolean;
+}
+
+export function getSupplementModifiers(profile: AthleteProfile): SupplementModifiers {
+	const activeSupplements = (profile.supplements ?? [])
+		.map((id) => SUPPLEMENTS_MAP[id])
+		.filter((item): item is SupplementDefinition => Boolean(item));
+
+	let strengthBonusPct = 0;
+	let repToleranceBonus = 0;
+	let recoveryBoostPct = 0;
+	let extraSetsTolerance = 0;
+	let hasPreworkout = false;
+
+	for (const sup of activeSupplements) {
+		strengthBonusPct += sup.strengthBonusPct;
+		repToleranceBonus += sup.repToleranceBonus;
+		recoveryBoostPct += sup.recoveryBoostPct;
+		extraSetsTolerance += sup.extraSetsTolerance;
+		if (sup.id === 'preworkout') {
+			hasPreworkout = true;
+		}
+	}
+
+	return {
+		activeSupplements,
+		strengthBonusPct: Math.min(0.1, strengthBonusPct),
+		repToleranceBonus: Math.min(4, repToleranceBonus),
+		recoveryBoostPct: Math.max(-0.1, Math.min(0.45, recoveryBoostPct)),
+		extraSetsTolerance: Math.min(4, extraSetsTolerance),
+		hasPreworkout,
+	};
+}
+
+export function computeRecoverySnapshot(
+	targetDate: string,
+	savedWorkouts: SavedWorkout[],
+	profile: AthleteProfile,
+): RecoverySnapshot {
+	const mods = getSupplementModifiers(profile);
+	const bmi = calculateBmi(profile.bodyWeightKg, profile.heightCm);
+	const baseMaxSets =
+		profile.heightCm >= 188 || bmi >= 29 || bmi < 18.5 || profile.bodyWeightKg >= 105
+			? 20
+			: 24;
+
+	const muscleFatigue = {} as Record<MuscleGroup, MuscleFatigueInfo>;
+	for (const group of MUSCLE_GROUPS_ORDER) {
+		if (group !== 'all') {
+			muscleFatigue[group] = {
+				muscleGroup: group,
+				fatiguePct: 0,
+				lastTrainedDaysAgo: 99,
+			};
+		}
+	}
+
+	const recoveryMultiplier = Math.max(0.55, 1 - mods.recoveryBoostPct);
+	let systemicAccumulated = 0;
+	let recentWorkoutsCount = 0;
+
+	for (const workout of savedWorkouts) {
+		const daysAgo = _diffDays(targetDate, workout.date);
+		if (daysAgo < 0 || daysAgo > 4) {
+			continue;
+		}
+
+		recentWorkoutsCount++;
+		const decay = _timeDecay(daysAgo);
+		const qualityFactor = workout.level === 'bad' ? 1.25 : workout.level === 'warning' ? 1.1 : 1;
+
+		systemicAccumulated += workout.totalSets * 2.1 * decay * recoveryMultiplier * qualityFactor;
+
+		for (const entry of workout.exercises) {
+			const def = EXERCISE_MAP[entry.exerciseId];
+			if (!def) continue;
+
+			const sets = Math.max(0, Number(entry.sets) || 0);
+			const directLoad = sets * 15 * decay * recoveryMultiplier * qualityFactor;
+
+			const primary = muscleFatigue[def.muscleGroup];
+			primary.fatiguePct = Math.min(100, Math.round(primary.fatiguePct + directLoad));
+			primary.lastTrainedDaysAgo = Math.min(primary.lastTrainedDaysAgo, daysAgo);
+
+			const synergists = SYNERGIST_MAP[def.muscleGroup] ?? [];
+			for (const syn of synergists) {
+				const target = muscleFatigue[syn.group];
+				target.fatiguePct = Math.min(
+					100,
+					Math.round(target.fatiguePct + directLoad * syn.factor),
+				);
+				target.lastTrainedDaysAgo = Math.min(target.lastTrainedDaysAgo, daysAgo);
+			}
+		}
+	}
+
+	const systemicFatiguePct = Math.min(100, Math.round(systemicAccumulated));
+	const readinessPct = Math.max(15, Math.round(100 - systemicFatiguePct * 0.8));
+	const maxRecommendedSets = Math.max(
+		10,
+		baseMaxSets + mods.extraSetsTolerance - Math.round(systemicFatiguePct / 14),
+	);
+
+	const fatiguedMuscles = Object.values(muscleFatigue)
+		.filter((info) => info.fatiguePct >= 25)
+		.sort((a, b) => b.fatiguePct - a.fatiguePct);
+
+	return {
+		targetDate,
+		readinessPct,
+		recentWorkoutsCount,
+		systemicFatiguePct,
+		maxRecommendedSets,
+		muscleFatigue,
+		fatiguedMuscles,
+		activeSupplements: mods.activeSupplements,
+	};
+}
 
 export function estimateOneRepMax(weight: number, reps: number): number {
 	if (weight <= 0 || reps <= 0) {
@@ -33,6 +189,8 @@ export function estimateOneRepMax(weight: number, reps: number): number {
 export function evaluateExercise(
 	entry: WorkoutExerciseEntry,
 	profile: AthleteProfile,
+	recovery?: RecoverySnapshot,
+	recentWorkouts: SavedWorkout[] = [],
 ): ExerciseAssessment {
 	const def = EXERCISE_MAP[entry.exerciseId];
 	if (!def) {
@@ -91,30 +249,64 @@ export function evaluateExercise(
 		};
 	}
 
+	const mods = getSupplementModifiers(profile);
 	const bmi = calculateBmi(profile.bodyWeightKg, profile.heightCm);
 	const bodyPortion = _bodyweightFactor(def) * profile.bodyWeightKg;
 	const effectiveAbilityLoad =
 		bodyPortion > 0 ? bodyPortion + ability.weight : Math.max(2.5, ability.weight);
 	const effectivePlannedLoad = bodyPortion > 0 ? bodyPortion + weight : weight;
 
-	const ability1RM = estimateOneRepMax(effectiveAbilityLoad, ability.reps);
+	// Supplements like creatine/preworkout boost effective 1RM tolerance
+	const ability1RM =
+		estimateOneRepMax(effectiveAbilityLoad, ability.reps) * (1 + mods.strengthBonusPct);
 	const planned1RM = estimateOneRepMax(effectivePlannedLoad, reps);
 
-	// 1. Weight too heavy for current abilities (exceeds estimated max or high rep overload)
 	const maxExternal1RM = Math.max(0, Math.round((ability1RM - bodyPortion) * 10) / 10);
 	const recommendedWeightForReps = _roundWeight(
 		Math.max(0, ability1RM / (1 + reps / 30) - bodyPortion),
 		def,
 	);
 
+	// 1. Recent workout fatigue on this specific muscle group
+	const muscleState = recovery?.muscleFatigue[def.muscleGroup];
+	if (muscleState && muscleState.fatiguePct >= 65) {
+		const groupLabel = MUSCLE_GROUP_LABELS[def.muscleGroup];
+		const daysLabelUa =
+			muscleState.lastTrainedDaysAgo === 0
+				? 'сьогодні на попередньому тренуванні'
+				: `${muscleState.lastTrainedDaysAgo} дн. тому`;
+		const daysLabelEn =
+			muscleState.lastTrainedDaysAgo === 0
+				? 'earlier today'
+				: `${muscleState.lastTrainedDaysAgo} day(s) ago`;
+
+		if (weight >= ability.weight * 0.92 || sets >= ability.sets) {
+			const lighterWeight = _roundWeight(Math.max(0, weight * 0.82), def);
+			return {
+				level: 'bad',
+				score: 32,
+				statusLabel: STATUS_LABELS.bad,
+				reason: {
+					ua: `Мʼязи «${groupLabel.ua}» ще не відновились після тренування ${daysLabelUa} (втома ${muscleState.fatiguePct}%). Повна вага/обʼєм гальмуватимуть прогрес.`,
+					en: `"${groupLabel.en}" is still fatigued from ${daysLabelEn} (${muscleState.fatiguePct}% fatigue). Heavy load now impairs recovery.`,
+				},
+				suggestion: {
+					ua: `Знизь вагу до ~${lighterWeight} кг і скороти до ${Math.max(2, ability.sets - 1)} підх., або обери іншу групу мʼязів.`,
+					en: `Drop weight to ~${lighterWeight} kg and ${Math.max(2, ability.sets - 1)} sets, or train another muscle group.`,
+				},
+			};
+		}
+	}
+
+	// 2. Weight too heavy for current abilities (+ supplements)
 	if (effectivePlannedLoad > ability1RM * 1.03) {
 		return {
 			level: 'bad',
 			score: 22,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: `Завелика вага (${weight} кг) для твоїх поточних здібностей: твоя норма ${ability.weight} кг × ${ability.reps} повт. (розрахунковий максимум ~${maxExternal1RM} кг).`,
-				en: `Weight (${weight} kg) is too heavy for your current ability (${ability.weight} kg × ${ability.reps} reps, estimated max ~${maxExternal1RM} kg).`,
+				ua: `Завелика вага (${weight} кг) для твоїх поточних здібностей: норма ${ability.weight} кг × ${ability.reps} повт. (макс. з урахуванням добавок ~${maxExternal1RM} кг).`,
+				en: `Weight (${weight} kg) is too heavy for your ability (${ability.weight} kg × ${ability.reps} reps, est. max with supplements ~${maxExternal1RM} kg).`,
 			},
 			suggestion: {
 				ua: `Зменш вагу до ${recommendedWeightForReps} кг для ${reps} повторень.`,
@@ -133,8 +325,8 @@ export function evaluateExercise(
 			score: 30,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: `Комбінація ${weight} кг × ${reps} повт. перевищує твої здібності (${ability.weight} кг × ${ability.reps} повт.) більш ніж на 12% — високий ризик зриву техніки.`,
-				en: `${weight} kg × ${reps} reps exceeds your current ability (${ability.weight} kg × ${ability.reps} reps) by over 12% — high risk of form breakdown.`,
+				ua: `Комбінація ${weight} кг × ${reps} повт. перевищує твій ресурс (${ability.weight} кг × ${ability.reps} повт.) більш ніж на 12% — ризик зриву техніки.`,
+				en: `${weight} kg × ${reps} reps exceeds your capacity (${ability.weight} kg × ${ability.reps} reps) by over 12% — form breakdown risk.`,
 			},
 			suggestion: {
 				ua: `Знизь вагу до ${recommendedWeightForReps} кг або скороти повтори до ${possibleReps}.`,
@@ -143,7 +335,7 @@ export function evaluateExercise(
 		};
 	}
 
-	// 2. Weight too light relative to user's personal ability
+	// 3. Weight too light relative to user's personal ability
 	if (!def.allowsZeroWeight && ability.weight > 0 && weight < ability.weight * 0.55) {
 		const minGoodWeight = _roundWeight(ability.weight * 0.75, def);
 		if (reps <= ability.reps + 5) {
@@ -152,7 +344,7 @@ export function evaluateExercise(
 				score: 38,
 				statusLabel: STATUS_LABELS.bad,
 				reason: {
-					ua: `Замала вага (${weight} кг) відносно твоїх здібностей (${ability.weight} кг) — при ${reps} повтореннях мʼязи майже не отримають стимулу.`,
+					ua: `Замала вага (${weight} кг) відносно твоїх здібностей (${ability.weight} кг) — при ${reps} повтореннях навантаження заслабке.`,
 					en: `Weight (${weight} kg) is too light for your level (${ability.weight} kg) — ${reps} reps will under-stimulate the muscle.`,
 				},
 				suggestion: {
@@ -166,27 +358,27 @@ export function evaluateExercise(
 			score: 68,
 			statusLabel: STATUS_LABELS.warning,
 			reason: {
-				ua: `Дуже легка вага (${weight} кг при твоїй нормі ${ability.weight} кг) — підходить лише для розминки або пампінгу.`,
-				en: `Very light weight (${weight} kg vs your ${ability.weight} kg baseline) — mainly warm-up or pump work.`,
+				ua: `Дуже легка вага (${weight} кг при нормі ${ability.weight} кг) — підходить лише для розминки або відновлення.`,
+				en: `Very light weight (${weight} kg vs ${ability.weight} kg baseline) — mainly warm-up or recovery work.`,
 			},
 			suggestion: {
-				ua: `Для основного навантаження підніми вагу до ${minGoodWeight} кг.`,
+				ua: `Для основного стимулу підніми вагу до ${minGoodWeight} кг.`,
 				en: `Raise weight to ${minGoodWeight} kg for main working sets.`,
 			},
 		};
 	}
 
-	// 3. Reps evaluation (against personal ability + height lever + category)
+	// 4. Reps evaluation (against personal ability + height lever + supplements)
 	const tallCompoundPenalty = profile.heightCm >= 186 && def.category === 'compound' ? 2 : 0;
 	const categoryMaxReps =
 		def.category === 'compound'
-			? 14 - tallCompoundPenalty
+			? 14 - tallCompoundPenalty + mods.repToleranceBonus
 			: def.category === 'isolation'
-				? 22
+				? 22 + mods.repToleranceBonus
 				: def.category === 'bodyweight'
-					? 30
-					: 18;
-	const personalMaxReps = Math.max(ability.reps + 7, categoryMaxReps);
+					? 30 + mods.repToleranceBonus
+					: 18 + mods.repToleranceBonus;
+	const personalMaxReps = Math.max(ability.reps + 7 + mods.repToleranceBonus, categoryMaxReps);
 
 	if (reps > personalMaxReps) {
 		const targetWeight = _roundWeight(Math.max(weight + 2.5, ability.weight), def);
@@ -212,8 +404,8 @@ export function evaluateExercise(
 			score: 35,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: `Замало повторень (${reps}) для ізоляційної вправи — силове навантаження на суглоби та сухожилля тут зайве.`,
-				en: `Too few reps (${reps}) for an isolation exercise — heavy joint/tendon strain with little benefit.`,
+				ua: `Замало повторень (${reps}) для ізоляційної вправи — зайве навантаження на суглоби та сухожилля.`,
+				en: `Too few reps (${reps}) for an isolation exercise — excessive joint/tendon strain.`,
 			},
 			suggestion: {
 				ua: `Зменш вагу до ${saferWeight} кг і роби 8–15 повторень.`,
@@ -233,7 +425,7 @@ export function evaluateExercise(
 			score: 40,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: `Замало повторень (${reps}) для ваги ${weight} кг: за твоїми здібностями (${ability.weight} кг × ${ability.reps} повт.) це недопрацювання.`,
+				ua: `Замало повторень (${reps}) для ваги ${weight} кг відносно твоїх здібностей (${ability.weight} кг × ${ability.reps} повт.).`,
 				en: `Too few reps (${reps}) at ${weight} kg compared to your ability (${ability.weight} kg × ${ability.reps} reps).`,
 			},
 			suggestion: {
@@ -243,13 +435,18 @@ export function evaluateExercise(
 		};
 	}
 
-	// 4. Sets evaluation (against personal ability + body weight / height recovery)
+	// 5. Sets evaluation (body metrics + supplements + muscle fatigue)
 	const recoveryPenalty =
 		(profile.heightCm >= 186 || bmi >= 29 || profile.bodyWeightKg >= 105) &&
 		def.category === 'compound'
 			? 1
 			: 0;
-	const maxGoodSets = Math.min(6, Math.max(3, ability.sets + 2 - recoveryPenalty));
+	const fatigueSetPenalty = muscleState && muscleState.fatiguePct >= 45 ? 1 : 0;
+	const supplementSetBonus = Math.min(2, Math.floor(mods.extraSetsTolerance / 2));
+	const maxGoodSets = Math.min(
+		6,
+		Math.max(2, ability.sets + 2 + supplementSetBonus - recoveryPenalty - fatigueSetPenalty),
+	);
 
 	if (sets > maxGoodSets + 1 || sets > 6) {
 		return {
@@ -257,8 +454,8 @@ export function evaluateExercise(
 			score: 34,
 			statusLabel: STATUS_LABELS.bad,
 			reason: {
-				ua: `Забагато підходів (${sets}): твоя робоча норма — ${ability.sets} підх. З урахуванням параметрів (${profile.bodyWeightKg} кг, ${profile.heightCm} см) це створить зайву перевтому.`,
-				en: `Too many sets (${sets}) vs your ${ability.sets}-set baseline. Given your stats (${profile.bodyWeightKg} kg, ${profile.heightCm} cm), this risks overreaching.`,
+				ua: `Забагато підходів (${sets}): твоя норма — ${ability.sets} підх.${fatigueSetPenalty ? `, а мʼяз ще має залишкову втому (${muscleState?.fatiguePct}%)` : ''}.`,
+				en: `Too many sets (${sets}) vs your ${ability.sets}-set baseline${fatigueSetPenalty ? ` with lingering muscle fatigue (${muscleState?.fatiguePct}%)` : ''}.`,
 			},
 			suggestion: {
 				ua: `Скороти до ${ability.sets}–${maxGoodSets} робочих підходів.`,
@@ -273,12 +470,12 @@ export function evaluateExercise(
 			score: 72,
 			statusLabel: STATUS_LABELS.warning,
 			reason: {
-				ua: `${sets} підх. трохи більше за твою звичну норму (${ability.sets} підх.). Слідкуй за технікою в останніх підходах.`,
-				en: `${sets} sets is slightly above your ${ability.sets}-set baseline. Watch form on final sets.`,
+				ua: `${sets} підх. вище твоєї звичної норми (${ability.sets} підх.). Слідкуй за технікою.`,
+				en: `${sets} sets is above your ${ability.sets}-set baseline. Watch form.`,
 			},
 			suggestion: {
-				ua: `Краще триматися ${ability.sets}–${maxGoodSets} підходів або додавати не більше +1 підходу за тиждень.`,
-				en: `Prefer ${ability.sets}–${maxGoodSets} sets or progress by at most +1 set.`,
+				ua: `Краще триматися ${ability.sets}–${maxGoodSets} підходів.`,
+				en: `Prefer ${ability.sets}–${maxGoodSets} sets.`,
 			},
 		};
 	}
@@ -289,7 +486,7 @@ export function evaluateExercise(
 			score: 68,
 			statusLabel: STATUS_LABELS.warning,
 			reason: {
-				ua: `Замало підходів (${sets}) відносно твоєї норми (${ability.sets} підх.) — стимулу може бути недостатньо.`,
+				ua: `Замало підходів (${sets}) відносно твоєї норми (${ability.sets} підх.).`,
 				en: `Too few sets (${sets}) relative to your ${ability.sets}-set baseline.`,
 			},
 			suggestion: {
@@ -299,21 +496,47 @@ export function evaluateExercise(
 		};
 	}
 
-	if (weight > ability.weight * 1.12 && reps >= ability.reps) {
-		const gentleStep = _roundWeight(ability.weight * 1.05, def);
+	// Moderate recent fatigue warning (45-64% fatigue)
+	if (muscleState && muscleState.fatiguePct >= 45) {
+		const groupLabel = MUSCLE_GROUP_LABELS[def.muscleGroup];
 		return {
 			level: 'warning',
-			score: 76,
+			score: 78,
 			statusLabel: STATUS_LABELS.warning,
 			reason: {
-				ua: `Агресивний стрибок ваги (${weight} кг замість ${ability.weight} кг) при тій же кількості повторень.`,
-				en: `Aggressive weight jump (${weight} kg vs ${ability.weight} kg) at the same reps.`,
+				ua: `Група «${groupLabel.ua}» має залишкову втому (${muscleState.fatiguePct}%) після недавнього тренування.`,
+				en: `"${groupLabel.en}" has moderate lingering fatigue (${muscleState.fatiguePct}%) from a recent session.`,
 			},
 			suggestion: {
-				ua: `Для плавної прогресії краще почати з ${gentleStep} кг або зменшити повтори на 1–2.`,
-				en: `For smoother progression, try ${gentleStep} kg or drop 1–2 reps.`,
+				ua: `Тримай ${sets} підходи у запасі 1–2 повторів до відмови.`,
+				en: `Keep ${sets} sets with 1–2 reps in reserve.`,
 			},
 		};
+	}
+
+	// Check progression vs most recent session of same exercise (if recovered)
+	if (recovery && recentWorkouts.length > 0) {
+		const lastMatch = _findPreviousExercise(def.id, recovery.targetDate, recentWorkouts);
+		if (lastMatch && (!muscleState || muscleState.fatiguePct < 30)) {
+			const prevVol = lastMatch.entry.weight * lastMatch.entry.reps * lastMatch.entry.sets;
+			const curVol = weight * reps * sets;
+			if (curVol > 0 && curVol === prevVol && lastMatch.daysAgo >= 3) {
+				const stepWeight = _roundWeight(weight + (def.defaultWeight <= 20 ? 1 : 2.5), def);
+				return {
+					level: 'good',
+					score: 93,
+					statusLabel: STATUS_LABELS.good,
+					reason: {
+						ua: `Добре підходить під твої здібності. Минулого разу (${lastMatch.daysAgo} дн. тому) ти вже виконав такий самий обʼєм.`,
+						en: `Fits your abilities well. You matched this exact volume ${lastMatch.daysAgo} day(s) ago.`,
+					},
+					suggestion: {
+						ua: `За бажання можеш спробувати прогресію: ${stepWeight} кг або +1 повторення.`,
+						en: `Optional progression: try ${stepWeight} kg or +1 rep.`,
+					},
+				};
+			}
+		}
 	}
 
 	return {
@@ -321,8 +544,8 @@ export function evaluateExercise(
 		score: 96,
 		statusLabel: STATUS_LABELS.good,
 		reason: {
-			ua: `Чудово відповідає твоїм здібностям (${ability.weight > 0 ? ability.weight + ' кг × ' : ''}${ability.reps}×${ability.sets}).`,
-			en: `Fits your current abilities well (${ability.weight > 0 ? ability.weight + ' kg × ' : ''}${ability.reps}×${ability.sets}).`,
+			ua: `Оптимально під твої здібності (${ability.weight > 0 ? ability.weight + ' кг × ' : ''}${ability.reps}×${ability.sets})${mods.activeSupplements.length > 0 ? ' та прийом добавок' : ''}.`,
+			en: `Optimal for your abilities (${ability.weight > 0 ? ability.weight + ' kg × ' : ''}${ability.reps}×${ability.sets})${mods.activeSupplements.length > 0 ? ' and active supplements' : ''}.`,
 		},
 	};
 }
@@ -330,7 +553,12 @@ export function evaluateExercise(
 export function evaluateWorkout(
 	entries: WorkoutExerciseEntry[],
 	profile: AthleteProfile,
+	targetDate = _todayStr(),
+	recentWorkouts: SavedWorkout[] = [],
 ): WorkoutAssessment {
+	const recovery = computeRecoverySnapshot(targetDate, recentWorkouts, profile);
+	const mods = getSupplementModifiers(profile);
+
 	if (entries.length === 0) {
 		return {
 			level: 'warning',
@@ -346,13 +574,19 @@ export function evaluateWorkout(
 				en: 'Select exercises for your workout',
 			},
 			summaryDescription: {
-				ua: 'Додайте вправи зі списку — оцінка враховуватиме твої здібності, вагу та зріст з налаштувань.',
-				en: 'Add exercises from the list — scoring uses your abilities, body weight, and height from Settings.',
+				ua: `Готовність на обрану дату: ${recovery.readinessPct}%. Рекомендовано до ${recovery.maxRecommendedSets} підх.`,
+				en: `Readiness for selected date: ${recovery.readinessPct}%. Recommended up to ${recovery.maxRecommendedSets} sets.`,
 			},
 			recommendations: [
 				{
-					ua: 'Додайте 3–6 вправ для обраних груп мʼязів (1–2 базові + допоміжні/ізоляція).',
-					en: 'Add 3–6 exercises for your target muscles (1–2 compounds + accessories/isolation).',
+					ua:
+						recovery.fatiguedMuscles.length > 0
+							? `Врахуй недавню втому (${recovery.fatiguedMuscles.map((m) => MUSCLE_GROUP_LABELS[m.muscleGroup].ua).slice(0, 3).join(', ')}) — краще обрати свіжі групи мʼязів.`
+							: 'Додайте 3–6 вправ для обраних груп мʼязів (1–2 базові + допоміжні/ізоляція).',
+					en:
+						recovery.fatiguedMuscles.length > 0
+							? `Recent fatigue on ${recovery.fatiguedMuscles.map((m) => MUSCLE_GROUP_LABELS[m.muscleGroup].en).slice(0, 3).join(', ')} — consider training fresher muscles.`
+							: 'Add 3–6 exercises for your target muscles (1–2 compounds + accessories/isolation).',
 				},
 			],
 		};
@@ -361,7 +595,7 @@ export function evaluateWorkout(
 	const assessments = entries.map((entry) => ({
 		entry,
 		def: EXERCISE_MAP[entry.exerciseId],
-		result: evaluateExercise(entry, profile),
+		result: evaluateExercise(entry, profile, recovery, recentWorkouts),
 	}));
 
 	const totalSets = entries.reduce((sum, item) => sum + Math.max(0, Number(item.sets) || 0), 0);
@@ -412,29 +646,40 @@ export function evaluateWorkout(
 			.map(([id]) => EXERCISE_MAP[id]?.name.en ?? id)
 			.join(', ');
 		recommendations.push({
-			ua: `Є дублювання вправ (${dupNamesUa}) — краще обʼєднати підходи або замінити на іншу вправу для тієї ж групи мʼязів.`,
-			en: `Duplicate exercises (${dupNamesEn}) — merge sets or swap one for another exercise in that muscle group.`,
+			ua: `Є дублювання вправ (${dupNamesUa}) — краще обʼєднати підходи або замінити на іншу вправу.`,
+			en: `Duplicate exercises (${dupNamesEn}) — merge sets or swap one for a variation.`,
 		});
 	}
 
-	// Personalized total volume thresholds from body weight & height
-	const bmi = calculateBmi(profile.bodyWeightKg, profile.heightCm);
-	const maxOptimalSets =
-		profile.heightCm >= 188 || bmi >= 29 || bmi < 18.5 || profile.bodyWeightKg >= 105
-			? 20
-			: 24;
-
+	// Personalized total volume thresholds factoring in recent workouts + supplements + body metrics
+	const maxOptimalSets = recovery.maxRecommendedSets;
 	if (totalSets < 6) {
 		score -= 18;
 		recommendations.push({
-			ua: `Загальний обʼєм замалий (${totalSets} підх.). Для повноцінного тренування краще набрати 10–18 робочих підходів.`,
-			en: `Total volume is low (${totalSets} sets). Aim for 10–18 working sets for a complete session.`,
+			ua: `Загальний обʼєм замалий (${totalSets} підх.). Для повноцінного тренування краще набрати 10–${Math.min(18, maxOptimalSets)} робочих підходів.`,
+			en: `Total volume is low (${totalSets} sets). Aim for 10–${Math.min(18, maxOptimalSets)} working sets.`,
 		});
 	} else if (totalSets > maxOptimalSets) {
 		score -= 22;
 		recommendations.push({
-			ua: `Занадто великий обʼєм (${totalSets} підх., ~${estimatedMinutes} хв) для твоїх параметрів (${profile.bodyWeightKg} кг, ${profile.heightCm} см) — краще скоротити до 12–${maxOptimalSets} підходів.`,
-			en: `Volume (${totalSets} sets, ~${estimatedMinutes} min) is too high for your profile (${profile.bodyWeightKg} kg, ${profile.heightCm} cm) — trim to 12–${maxOptimalSets} sets.`,
+			ua: `Обʼєм (${totalSets} підх.) перевищує твій безпечний ліміт (${maxOptimalSets} підх.) з урахуванням недавніх тренувань (готовність ${recovery.readinessPct}%), параметрів тіла та добавок. Скороти до ${Math.max(10, maxOptimalSets - 4)}–${maxOptimalSets} підходів.`,
+			en: `Volume (${totalSets} sets) exceeds your limit (${maxOptimalSets} sets) given recent workouts (${recovery.readinessPct}% readiness), body stats, and supplements. Trim to ${Math.max(10, maxOptimalSets - 4)}–${maxOptimalSets} sets.`,
+		});
+	}
+
+	if (mods.hasPreworkout && totalSets > 18) {
+		score -= 6;
+		recommendations.push({
+			ua: 'Передтренувальний комплекс маскує втому, але понад 18 підходів під кофеїном сильно виснажать ЦНС наступного дня.',
+			en: 'Pre-workout masks fatigue, but >18 sets under stimulants will heavily tax CNS recovery tomorrow.',
+		});
+	}
+
+	if (recovery.systemicFatiguePct >= 55 && totalSets >= 14) {
+		score -= 8;
+		recommendations.push({
+			ua: `Після недавніх тренувань загальна готовність знижена (${recovery.readinessPct}%) — краще провести легше розвантажувальне тренування до 10–12 підходів.`,
+			en: `Recent workouts lowered readiness to ${recovery.readinessPct}% — consider a lighter 10–12 set session.`,
 		});
 	}
 
@@ -493,8 +738,8 @@ export function evaluateWorkout(
 
 	if (recommendations.length === 0) {
 		recommendations.push({
-			ua: `Тренування ідеально підігнане під твої параметри (${profile.bodyWeightKg} кг, ${profile.heightCm} см) та поточні здібності. Для прогресу додай +1–2.5 кг наступного тижня.`,
-			en: `Workout fits your stats (${profile.bodyWeightKg} kg, ${profile.heightCm} cm) and abilities well. Aim for +1–2.5 kg next week.`,
+			ua: `План чудово пасує під твою готовність (${recovery.readinessPct}%), параметри (${profile.bodyWeightKg} кг, ${profile.heightCm} см)${mods.activeSupplements.length > 0 ? ' та обрані добавки' : ''}. Для прогресу додай +1–2.5 кг наступного разу.`,
+			en: `Great fit for your readiness (${recovery.readinessPct}%), stats (${profile.bodyWeightKg} kg, ${profile.heightCm} cm)${mods.activeSupplements.length > 0 ? ', and supplements' : ''}. Aim for +1–2.5 kg next time.`,
 		});
 	}
 
@@ -508,9 +753,64 @@ export function evaluateWorkout(
 		badCount: badItems.length,
 		warningCount: warningItems.length,
 		summaryTitle: _summaryTitle(clampedScore, level),
-		summaryDescription: _summaryDescription(level, badItems.length, totalSets),
+		summaryDescription: _summaryDescription(level, badItems.length, totalSets, recovery),
 		recommendations,
 	};
+}
+
+function _findPreviousExercise(
+	exerciseId: string,
+	targetDate: string,
+	savedWorkouts: SavedWorkout[],
+): { entry: WorkoutExerciseEntry; daysAgo: number } | null {
+	const sorted = [...savedWorkouts]
+		.filter((w) => _diffDays(targetDate, w.date) >= 1)
+		.sort((a, b) => b.date.localeCompare(a.date));
+
+	for (const workout of sorted) {
+		const match = workout.exercises.find((e) => e.exerciseId === exerciseId);
+		if (match) {
+			return {
+				entry: match,
+				daysAgo: _diffDays(targetDate, workout.date),
+			};
+		}
+	}
+	return null;
+}
+
+function _diffDays(laterDateStr: string, earlierDateStr: string): number {
+	const [y1, m1, d1] = laterDateStr.split('-').map(Number);
+	const [y2, m2, d2] = earlierDateStr.split('-').map(Number);
+	if (!y1 || !m1 || !d1 || !y2 || !m2 || !d2) {
+		return 99;
+	}
+	const t1 = Date.UTC(y1, m1 - 1, d1);
+	const t2 = Date.UTC(y2, m2 - 1, d2);
+	return Math.round((t1 - t2) / (1000 * 60 * 60 * 24));
+}
+
+function _timeDecay(daysAgo: number): number {
+	switch (daysAgo) {
+		case 0:
+			return 1;
+		case 1:
+			return 0.85;
+		case 2:
+			return 0.55;
+		case 3:
+			return 0.3;
+		default:
+			return 0.12;
+	}
+}
+
+function _todayStr(): string {
+	const now = new Date();
+	const y = now.getFullYear();
+	const m = String(now.getMonth() + 1).padStart(2, '0');
+	const d = String(now.getDate()).padStart(2, '0');
+	return `${y}-${m}-${d}`;
 }
 
 function _bodyweightFactor(def: ExerciseDefinition): number {
@@ -548,27 +848,28 @@ function _summaryDescription(
 	level: QualityLevel,
 	badCount: number,
 	totalSets: number,
+	recovery: RecoverySnapshot,
 ): LocalizedText {
 	if (level === 'good') {
 		return {
-			ua: `Навантаження (${totalSets} робочих підходів) оптимальне під твої поточні здібності.`,
-			en: `Workload (${totalSets} working sets) matches your current abilities well.`,
+			ua: `Навантаження (${totalSets} підх.) оптимальне для твоїх здібностей та готовності ${recovery.readinessPct}%.`,
+			en: `Workload (${totalSets} sets) matches your abilities and ${recovery.readinessPct}% readiness well.`,
 		};
 	}
 	if (level === 'warning') {
 		return {
-			ua: 'План робочий, але є параметри, які краще підкоригувати під твої показники.',
-			en: 'Workable plan, though a few parameters could better match your profile.',
+			ua: `Готовність на дату ${recovery.readinessPct}% — кілька параметрів краще підкоригувати.`,
+			en: `${recovery.readinessPct}% readiness on this date — a few parameters could be tweaked.`,
 		};
 	}
 	return {
 		ua:
 			badCount > 0
-				? `Виявлено ${badCount} невідповідних вправ за твоїми здібностями або перевантаження.`
-				: 'Поточний обʼєм або баланс вправ не підходить під твої параметри.',
+				? `Виявлено ${badCount} невідповідних вправ за твоїми здібностями або недавньою втомою.`
+				: 'Поточний обʼєм або баланс вправ не підходить під твою готовність.',
 		en:
 			badCount > 0
-				? `Detected ${badCount} exercise mismatches against your abilities or overload risks.`
-				: 'Current volume or exercise balance is suboptimal for your profile.',
+				? `Detected ${badCount} exercise mismatches against your abilities or recent fatigue.`
+				: 'Current volume or balance is suboptimal for your readiness.',
 	};
 }

@@ -16,6 +16,8 @@ import {
 	MUSCLE_GROUPS_ORDER,
 	MUSCLE_GROUP_LABELS,
 	MuscleGroup,
+	SUPPLEMENTS_CATALOG,
+	SupplementId,
 } from '../training/training.model';
 
 @Component({
@@ -39,6 +41,7 @@ export class SettingsComponent {
 	protected readonly selectedMuscleGroup = signal<MuscleGroup | 'all'>('all');
 	protected readonly muscleGroups = MUSCLE_GROUPS_ORDER;
 	protected readonly muscleGroupLabels = MUSCLE_GROUP_LABELS;
+	protected readonly supplementsCatalog = SUPPLEMENTS_CATALOG;
 
 	protected readonly bmi = computed(() => {
 		const p = this.athleteProfile();
@@ -108,6 +111,14 @@ export class SettingsComponent {
 				? 'Exercise baselines scaled to your body weight & height!'
 				: 'Базові норми вправ перераховано під твою вагу та зріст!',
 		);
+	}
+
+	protected hasSupplement(id: SupplementId): boolean {
+		return this.athleteProfile().supplements.includes(id);
+	}
+
+	protected toggleSupplement(id: SupplementId): void {
+		this.athleteProfileService.toggleSupplement(id);
 	}
 
 	protected updateExerciseAbility(

@@ -16,9 +16,28 @@ export type ExerciseCategory = 'compound' | 'secondary' | 'isolation' | 'bodywei
 
 export type QualityLevel = 'good' | 'warning' | 'bad';
 
+export type SupplementId =
+	| 'creatine'
+	| 'protein'
+	| 'preworkout'
+	| 'bcaa'
+	| 'beta-alanine'
+	| 'recovery-complex';
+
 export interface LocalizedText {
 	ua: string;
 	en: string;
+}
+
+export interface SupplementDefinition {
+	id: SupplementId;
+	name: LocalizedText;
+	effectSummary: LocalizedText;
+	strengthBonusPct: number;
+	repToleranceBonus: number;
+	recoveryBoostPct: number;
+	extraSetsTolerance: number;
+	cnsStrainNote?: LocalizedText;
 }
 
 export interface ExerciseDefinition {
@@ -41,7 +60,25 @@ export interface ExerciseAbility {
 export interface AthleteProfile {
 	bodyWeightKg: number;
 	heightCm: number;
+	supplements: SupplementId[];
 	abilities: Record<string, ExerciseAbility>;
+}
+
+export interface MuscleFatigueInfo {
+	muscleGroup: MuscleGroup;
+	fatiguePct: number;
+	lastTrainedDaysAgo: number;
+}
+
+export interface RecoverySnapshot {
+	targetDate: string;
+	readinessPct: number;
+	recentWorkoutsCount: number;
+	systemicFatiguePct: number;
+	maxRecommendedSets: number;
+	muscleFatigue: Record<MuscleGroup, MuscleFatigueInfo>;
+	fatiguedMuscles: MuscleFatigueInfo[];
+	activeSupplements: SupplementDefinition[];
 }
 
 export interface WorkoutExerciseEntry {
@@ -91,6 +128,85 @@ export interface CalendarDay {
 	inCurrentMonth: boolean;
 	isToday: boolean;
 }
+
+export const SUPPLEMENTS_CATALOG: SupplementDefinition[] = [
+	{
+		id: 'creatine',
+		name: { ua: 'Креатин моногідрат', en: 'Creatine Monohydrate' },
+		effectSummary: {
+			ua: '+5% силового запасу, +1–2 повтори на силових та +1 підхід до ліміту',
+			en: '+5% strength reserve, +1–2 reps tolerance, and +1 working set capacity',
+		},
+		strengthBonusPct: 0.05,
+		repToleranceBonus: 1,
+		recoveryBoostPct: 0.06,
+		extraSetsTolerance: 1,
+	},
+	{
+		id: 'protein',
+		name: { ua: 'Протеїн (сироватковий / казеїн)', en: 'Protein (Whey / Casein)' },
+		effectSummary: {
+			ua: '+20% швидше відновлення мʼязів між тренуваннями, +2 підходи до обʼєму',
+			en: '+20% faster muscle recovery between sessions, +2 total sets capacity',
+		},
+		strengthBonusPct: 0,
+		repToleranceBonus: 0,
+		recoveryBoostPct: 0.2,
+		extraSetsTolerance: 2,
+	},
+	{
+		id: 'preworkout',
+		name: { ua: 'Передтренувальний комплекс / Кофеїн', en: 'Pre-Workout / Caffeine' },
+		effectSummary: {
+			ua: '+4% гострої продуктивності, але підвищує навантаження на ЦНС при великому обʼємі',
+			en: '+4% acute output boost, though high volume adds extra CNS strain',
+		},
+		strengthBonusPct: 0.04,
+		repToleranceBonus: 1,
+		recoveryBoostPct: -0.05,
+		extraSetsTolerance: 0,
+	},
+	{
+		id: 'bcaa',
+		name: { ua: 'BCAA / EAA амінокислоти', en: 'BCAA / EAA Amino Acids' },
+		effectSummary: {
+			ua: '+10% витривалості та відновлення в обʼємних тренуваннях (+1 підхід)',
+			en: '+10% recovery and intra-workout endurance (+1 set tolerance)',
+		},
+		strengthBonusPct: 0,
+		repToleranceBonus: 1,
+		recoveryBoostPct: 0.1,
+		extraSetsTolerance: 1,
+	},
+	{
+		id: 'beta-alanine',
+		name: { ua: 'Бета-аланін / Цитрулін', en: 'Beta-Alanine / Citrulline' },
+		effectSummary: {
+			ua: '+3 повторення до порогу закислення у багатоповторній роботі та пампінгу',
+			en: '+3 reps tolerance before fatigue in higher-rep hypertrophy sets',
+		},
+		strengthBonusPct: 0.01,
+		repToleranceBonus: 3,
+		recoveryBoostPct: 0.05,
+		extraSetsTolerance: 1,
+	},
+	{
+		id: 'recovery-complex',
+		name: { ua: 'Омега-3 + Магній / Цинк / Віт. D', en: 'Omega-3 + Magnesium / Zinc / Vit D' },
+		effectSummary: {
+			ua: '+15% краще відновлення суглобів і ЦНС між сусідніми днями',
+			en: '+15% joint and CNS recovery between consecutive training days',
+		},
+		strengthBonusPct: 0,
+		repToleranceBonus: 0,
+		recoveryBoostPct: 0.15,
+		extraSetsTolerance: 1,
+	},
+];
+
+export const SUPPLEMENTS_MAP: Record<SupplementId, SupplementDefinition> = Object.fromEntries(
+	SUPPLEMENTS_CATALOG.map((item) => [item.id, item]),
+) as Record<SupplementId, SupplementDefinition>;
 
 export const MUSCLE_GROUPS_ORDER: (MuscleGroup | 'all')[] = [
 	'all',

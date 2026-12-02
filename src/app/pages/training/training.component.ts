@@ -4,7 +4,11 @@ import { RouterLink } from '@angular/router';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
 import { AthleteProfileService } from '../../core/services/athlete-profile.service';
-import { evaluateExercise, evaluateWorkout } from './training-evaluator';
+import {
+	computeRecoverySnapshot,
+	evaluateExercise,
+	evaluateWorkout,
+} from './training-evaluator';
 import {
 	CalendarDay,
 	EXERCISE_CATALOG,
@@ -74,17 +78,32 @@ export class TrainingComponent {
 		() => new Set(this.savedWorkouts().map((workout) => workout.date)),
 	);
 
+	protected readonly recoverySnapshot = computed(() =>
+		computeRecoverySnapshot(
+			this.selectedDate(),
+			this.savedWorkouts(),
+			this.athleteProfile(),
+		),
+	);
+
 	protected readonly evaluatedExercises = computed(() => {
 		const profile = this.athleteProfile();
+		const recovery = this.recoverySnapshot();
+		const workouts = this.savedWorkouts();
 		return this.selectedExercises().map((entry) => ({
 			entry,
 			definition: EXERCISE_MAP[entry.exerciseId],
-			assessment: evaluateExercise(entry, profile),
+			assessment: evaluateExercise(entry, profile, recovery, workouts),
 		}));
 	});
 
 	protected readonly workoutAssessment = computed(() =>
-		evaluateWorkout(this.selectedExercises(), this.athleteProfile()),
+		evaluateWorkout(
+			this.selectedExercises(),
+			this.athleteProfile(),
+			this.selectedDate(),
+			this.savedWorkouts(),
+		),
 	);
 
 	protected readonly weekdayLabels = computed(() =>

@@ -105,6 +105,45 @@
 						</button>
 					</div>
 
+					<!-- Sports Supplements Selector -->
+					<div>
+						<div class="mb-2.5 flex items-center justify-between gap-2">
+							<p class="text-xs font-bold uppercase tracking-wider" style="color: var(--c-text-muted)">
+								{{ activeLanguage() === 'en' ? 'Supplements you take (affects recovery & limits)' : 'Спортивні добавки (впливають на розрахунок)' }}
+							</p>
+							<span class="text-xs font-bold" style="color: var(--c-primary)">
+								{{ athleteProfile().supplements.length }} / {{ supplementsCatalog.length }}
+							</span>
+						</div>
+
+						<div class="grid gap-2.5 sm:grid-cols-2">
+							@for (sup of supplementsCatalog; track sup.id) {
+								<button
+									type="button"
+									(click)="toggleSupplement(sup.id)"
+									class="theme-interactive flex items-start gap-3 rounded-[var(--radius-btn)] border-2 p-3 text-left transition-all hover:bg-[var(--c-bg-tertiary)]"
+									[style.borderColor]="hasSupplement(sup.id) ? 'var(--c-primary)' : 'var(--c-border)'"
+									[style.background]="hasSupplement(sup.id) ? 'color-mix(in srgb, var(--c-primary) 10%, var(--c-bg-primary))' : 'var(--c-bg-primary)'"
+								>
+									<span
+										class="material-symbols-outlined mt-0.5 shrink-0 text-[20px]"
+										[style.color]="hasSupplement(sup.id) ? 'var(--c-primary)' : 'var(--c-text-muted)'"
+									>
+										{{ hasSupplement(sup.id) ? 'check_box' : 'check_box_outline_blank' }}
+									</span>
+									<div class="min-w-0">
+										<p class="text-xs font-bold" style="color: var(--c-text-strong)">
+											{{ t(sup.name) }}
+										</p>
+										<p class="mt-0.5 text-[11px] leading-snug" style="color: var(--c-text-muted)">
+											{{ t(sup.effectSummary) }}
+										</p>
+									</div>
+								</button>
+							}
+						</div>
+					</div>
+
 					<!-- Muscle Group Filter -->
 					<div>
 						<p class="mb-2.5 text-xs font-bold uppercase tracking-wider" style="color: var(--c-text-muted)">

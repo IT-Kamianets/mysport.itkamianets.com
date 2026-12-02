@@ -66,30 +66,78 @@
 
 				<div class="space-y-8 p-5 sm:p-8">
 
-					<!-- Active Athlete Profile Banner -->
-					<div
-						class="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--c-border)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-						style="background: var(--c-bg-primary)"
-					>
-						<div class="flex items-center gap-2.5 text-xs">
-							<span class="material-symbols-outlined text-[18px]" style="color: var(--c-primary)">accessibility_new</span>
-							<span style="color: var(--c-text)">
-								{{ isEn() ? 'Evaluation tailored to:' : 'Розрахунок під твої параметри:' }}
-								<strong style="color: var(--c-text-strong)">
-									{{ athleteProfile().bodyWeightKg }} {{ isEn() ? 'kg' : 'кг' }},
-									{{ athleteProfile().heightCm }} {{ isEn() ? 'cm' : 'см' }}
-								</strong>
-								{{ isEn() ? 'and your per-exercise abilities' : 'та твої здібності у вправах' }}
-							</span>
-						</div>
-						<a
-							routerLink="/settings"
-							class="inline-flex items-center gap-1 text-xs font-bold hover:underline"
-							style="color: var(--c-primary)"
+					<!-- Active Athlete Profile & Recovery Readiness Banner -->
+					<div class="space-y-3">
+						<div
+							class="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--c-border)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+							style="background: var(--c-bg-primary)"
 						>
-							<span>{{ isEn() ? 'Edit abilities in Settings' : 'Змінити здібності в Налаштуваннях' }}</span>
-							<span class="material-symbols-outlined text-[15px]">arrow_forward</span>
-						</a>
+							<div class="flex flex-wrap items-center gap-2.5 text-xs">
+								<span class="material-symbols-outlined text-[18px]" style="color: var(--c-primary)">accessibility_new</span>
+								<span style="color: var(--c-text)">
+									{{ isEn() ? 'Profile:' : 'Твій профіль:' }}
+									<strong style="color: var(--c-text-strong)">
+										{{ athleteProfile().bodyWeightKg }} {{ isEn() ? 'kg' : 'кг' }},
+										{{ athleteProfile().heightCm }} {{ isEn() ? 'cm' : 'см' }}
+									</strong>
+								</span>
+								<span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold" style="background: var(--c-bg-tertiary); color: var(--c-primary)">
+									{{ isEn() ? 'Readiness:' : 'Готовність:' }} {{ recoverySnapshot().readinessPct }}%
+								</span>
+								<span class="text-[11px] font-semibold" style="color: var(--c-text-muted)">
+									({{ isEn() ? 'limit' : 'ліміт' }}: {{ recoverySnapshot().maxRecommendedSets }} {{ isEn() ? 'sets' : 'підх.' }})
+								</span>
+							</div>
+							<a
+								routerLink="/settings"
+								class="inline-flex shrink-0 items-center gap-1 text-xs font-bold hover:underline"
+								style="color: var(--c-primary)"
+							>
+								<span>{{ isEn() ? 'Abilities & supplements in Settings' : 'Здібності й добавки в Налаштуваннях' }}</span>
+								<span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+							</a>
+						</div>
+
+						@if (recoverySnapshot().fatiguedMuscles.length > 0 || recoverySnapshot().activeSupplements.length > 0) {
+							<div
+								class="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-[var(--c-border)] px-4 py-3 text-xs"
+								style="background: var(--c-bg-primary)"
+							>
+								@if (recoverySnapshot().fatiguedMuscles.length > 0) {
+									<div class="flex flex-wrap items-center gap-1.5">
+										<span class="font-bold" style="color: var(--c-text-strong)">
+											{{ isEn() ? 'Recent fatigue on this date:' : 'Втома від недавніх тренувань:' }}
+										</span>
+										@for (m of recoverySnapshot().fatiguedMuscles; track m.muscleGroup) {
+											<span
+												class="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+												[style.background]="m.fatiguePct >= 65 ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.14)'"
+												[style.color]="m.fatiguePct >= 65 ? '#ef4444' : '#f59e0b'"
+											>
+												{{ t(muscleGroupLabels[m.muscleGroup]) }}: {{ m.fatiguePct }}%
+												({{ m.lastTrainedDaysAgo === 0 ? (isEn() ? 'today' : 'сьогодні') : m.lastTrainedDaysAgo + (isEn() ? 'd ago' : ' дн. тому') }})
+											</span>
+										}
+									</div>
+								}
+
+								@if (recoverySnapshot().activeSupplements.length > 0) {
+									<div class="flex flex-wrap items-center gap-1.5">
+										<span class="font-bold" style="color: var(--c-text-strong)">
+											{{ isEn() ? 'Active supplements:' : 'Активні добавки:' }}
+										</span>
+										@for (sup of recoverySnapshot().activeSupplements; track sup.id) {
+											<span
+												class="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+												style="background: rgba(16, 185, 129, 0.14); color: #10b981"
+											>
+												{{ t(sup.name) }}
+											</span>
+										}
+									</div>
+								}
+							</div>
+						}
 					</div>
 
 					<!-- Row 1: Calendar + Exercise Picker -->
@@ -241,6 +289,11 @@
 													{{ item.ability.sets }}×{{ item.ability.reps }}
 													@if (item.ability.weight > 0) {
 														· {{ item.ability.weight }} {{ isEn() ? 'kg' : 'кг' }}
+													}
+													@if (recoverySnapshot().muscleFatigue[item.def.muscleGroup].fatiguePct >= 45) {
+														<span class="ml-1 font-bold text-amber-500">
+															· {{ isEn() ? 'fatigued' : 'втома' }} {{ recoverySnapshot().muscleFatigue[item.def.muscleGroup].fatiguePct }}%
+														</span>
 													}
 												</p>
 											</div>
