@@ -10,11 +10,11 @@
 			routerLink="/"
 		>
 			<img
-				class="h-10 w-auto"
+				class="h-10 w-10 rounded-lg object-cover"
 				[translate]="{ alt: 'Project logo' }"
-				ngSrc="logo.png"
-				width="1024"
-				height="558"
+				[ngSrc]="mode() === 'dark' ? 'logo-dark.png' : 'logo-light.png'"
+				width="512"
+				height="512"
 				priority
 			/>
 			@if (company().name) {

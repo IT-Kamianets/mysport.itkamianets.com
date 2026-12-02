@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
 	appId: 'com.itkamianets.mysport',
-	appName: 'MySport',
+	appName: 'mysport',
 	webDir: 'dist/app/browser',
 	server: {
 		url: 'https://mysport.itkamianets.com',
