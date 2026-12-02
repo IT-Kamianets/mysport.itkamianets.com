@@ -1,0 +1,568 @@
+<div class="min-h-screen" style="background: var(--c-bg-primary)">
+	<div class="mx-auto max-w-[var(--container)] space-y-8 px-4 py-10 sm:px-6 sm:py-14">
+
+		<!-- Header card -->
+		<div
+			class="relative overflow-hidden rounded-[calc(var(--radius-card)*2)] border-2 border-[var(--c-border)] p-8 shadow-[var(--shadow-md)] sm:p-10"
+			style="background: var(--c-bg-secondary)"
+		>
+			<div class="absolute inset-x-0 top-0 h-1.5" style="background: var(--c-primary)"></div>
+			<div
+				class="pointer-events-none absolute -top-16 -right-16 h-72 w-72 rounded-full opacity-20 blur-3xl"
+				style="background: var(--c-primary)"
+			></div>
+
+			<div class="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+				<div>
+					<div
+						class="inline-flex items-center gap-2 rounded-full border-2 border-[var(--c-border)] bg-[var(--c-bg-tertiary)] px-4 py-1.5 text-xs font-bold tracking-widest uppercase"
+						style="color: var(--c-primary)"
+					>
+						<span class="material-symbols-outlined text-[16px]">fitness_center</span>
+						<span>{{ 'Тренування' | appTranslate }}</span>
+					</div>
+
+					<h1 class="mt-4 text-3xl font-black tracking-tight sm:text-5xl" style="color: var(--c-text-strong)">
+						{{ 'Мої тренування' | appTranslate }}
+					</h1>
+					<p class="mt-2 max-w-xl text-sm leading-relaxed sm:text-base" style="color: var(--c-text-muted)">
+						{{
+							isEn()
+								? 'Pick a date on the calendar, select exercises with weights, reps, and sets, and get instant workout quality feedback.'
+								: 'Обери дату в календарі, вправи, вагу, повтори й підходи — і миттєво перевір якість тренування з порадами, що краще змінити.'
+						}}
+					</p>
+				</div>
+
+				<button
+					type="button"
+					(click)="togglePlanner()"
+					class="theme-interactive theme-focus inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-btn)] px-7 text-sm font-bold text-white"
+					style="background: var(--c-primary); box-shadow: 0 4px 20px color-mix(in srgb, var(--c-primary) 50%, transparent)"
+				>
+					<span class="material-symbols-outlined text-[18px]">
+						{{ plannerOpen() ? 'expand_less' : 'calendar_add_on' }}
+					</span>
+					<span>{{ plannerOpen() ? (isEn() ? 'Hide builder' : 'Згорнути форму') : ('Додати тренування' | appTranslate) }}</span>
+				</button>
+			</div>
+		</div>
+
+		<!-- Save confirmation toast -->
+		@if (statusMessage(); as msg) {
+			<div class="flex items-center gap-2 rounded-[var(--radius-card)] border-2 border-emerald-500/40 bg-emerald-500/10 px-5 py-3.5 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+				<span class="material-symbols-outlined text-[20px]">check_circle</span>
+				<span>{{ msg }}</span>
+			</div>
+		}
+
+		<!-- Dropdown Workout Planner (Calendar + Exercises + Quality Assessment) -->
+		@if (plannerOpen()) {
+			<section
+				class="overflow-hidden rounded-[calc(var(--radius-card)*1.5)] border-2 border-[var(--c-border)] shadow-[var(--shadow-md)]"
+				style="background: var(--c-bg-secondary)"
+			>
+				<div class="h-1.5" style="background: var(--c-primary)"></div>
+
+				<div class="space-y-8 p-5 sm:p-8">
+
+					<!-- Row 1: Calendar + Exercise Picker -->
+					<div class="grid gap-6 lg:grid-cols-12">
+
+						<!-- Calendar column -->
+						<div class="lg:col-span-5">
+							<div class="mb-3 flex items-center justify-between">
+								<div class="flex items-center gap-2">
+									<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">calendar_month</span>
+									<h2 class="text-base font-black tracking-tight" style="color: var(--c-text-strong)">
+										{{ isEn() ? '1. Pick a date' : '1. Обери дату' }}
+									</h2>
+								</div>
+								<span
+									class="rounded-full border border-[var(--c-border)] bg-[var(--c-bg-tertiary)] px-3 py-1 text-xs font-bold"
+									style="color: var(--c-primary)"
+								>
+									{{ formatReadableDate(selectedDate()) }}
+								</span>
+							</div>
+
+							<div
+								class="rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-4"
+								style="background: var(--c-bg-primary)"
+							>
+								<!-- Month switcher -->
+								<div class="mb-4 flex items-center justify-between">
+									<button
+										type="button"
+										(click)="changeMonth(-1)"
+										[attr.aria-label]="isEn() ? 'Previous month' : 'Попередній місяць'"
+										class="theme-interactive inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-btn)] border border-[var(--c-border)] hover:bg-[var(--c-bg-tertiary)]"
+										style="color: var(--c-text-strong)"
+									>
+										<span class="material-symbols-outlined text-[20px]">chevron_left</span>
+									</button>
+
+									<span class="text-sm font-black capitalize" style="color: var(--c-text-strong)">
+										{{ calendarMonthLabel() }}
+									</span>
+
+									<button
+										type="button"
+										(click)="changeMonth(1)"
+										[attr.aria-label]="isEn() ? 'Next month' : 'Наступний місяць'"
+										class="theme-interactive inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-btn)] border border-[var(--c-border)] hover:bg-[var(--c-bg-tertiary)]"
+										style="color: var(--c-text-strong)"
+									>
+										<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+									</button>
+								</div>
+
+								<!-- Weekday headers -->
+								<div class="mb-2 grid grid-cols-7 gap-1 text-center">
+									@for (dayName of weekdayLabels(); track dayName) {
+										<div class="py-1 text-[11px] font-bold uppercase" style="color: var(--c-text-muted)">
+											{{ dayName }}
+										</div>
+									}
+								</div>
+
+								<!-- Days grid -->
+								<div class="grid grid-cols-7 gap-1">
+									@for (day of calendarDays(); track day.dateStr) {
+										<button
+											type="button"
+											(click)="selectDate(day.dateStr)"
+											class="theme-interactive relative flex h-10 flex-col items-center justify-center rounded-[var(--radius-btn)] text-xs font-bold transition-all"
+											[style.background]="
+												selectedDate() === day.dateStr
+													? 'var(--c-primary)'
+													: day.isToday
+														? 'var(--c-bg-tertiary)'
+														: 'transparent'
+											"
+											[style.color]="
+												selectedDate() === day.dateStr
+													? '#ffffff'
+													: day.inCurrentMonth
+														? 'var(--c-text-strong)'
+														: 'var(--c-text-muted)'
+											"
+											[style.opacity]="day.inCurrentMonth || selectedDate() === day.dateStr ? '1' : '0.45'"
+										>
+											<span>{{ day.day }}</span>
+											@if (workoutDates().has(day.dateStr)) {
+												<span
+													class="mt-0.5 h-1.5 w-1.5 rounded-full"
+													[style.background]="selectedDate() === day.dateStr ? '#ffffff' : 'var(--c-primary)'"
+												></span>
+											}
+										</button>
+									}
+								</div>
+							</div>
+						</div>
+
+						<!-- Exercise picker column -->
+						<div class="lg:col-span-7">
+							<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+								<div class="flex items-center gap-2">
+									<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">list_alt</span>
+									<h2 class="text-base font-black tracking-tight" style="color: var(--c-text-strong)">
+										{{ isEn() ? '2. Choose exercises' : '2. Обери вправи зі списку' }}
+									</h2>
+								</div>
+								<span class="text-xs font-semibold" style="color: var(--c-text-muted)">
+									{{ isEn() ? 'Click to add to workout' : 'Натисни, щоб додати до тренування' }}
+								</span>
+							</div>
+
+							<div
+								class="rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-4"
+								style="background: var(--c-bg-primary)"
+							>
+								<!-- Muscle group filter chips -->
+								<div class="mb-4 flex flex-wrap gap-1.5">
+									@for (group of muscleGroups; track group) {
+										<button
+											type="button"
+											(click)="selectedGroup.set(group)"
+											class="theme-interactive rounded-full border px-3 py-1 text-xs font-bold transition-all"
+											[style.borderColor]="selectedGroup() === group ? 'var(--c-primary)' : 'var(--c-border)'"
+											[style.background]="selectedGroup() === group ? 'var(--c-primary)' : 'var(--c-bg-secondary)'"
+											[style.color]="selectedGroup() === group ? '#ffffff' : 'var(--c-text)'"
+										>
+											{{ t(muscleGroupLabels[group]) }}
+										</button>
+									}
+								</div>
+
+								<!-- Exercise catalog grid -->
+								<div class="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+									@for (ex of filteredExercises(); track ex.id) {
+										<button
+											type="button"
+											(click)="addExercise(ex)"
+											class="theme-interactive flex items-center justify-between gap-2 rounded-[var(--radius-btn)] border px-3 py-2.5 text-left transition-all hover:bg-[var(--c-bg-tertiary)]"
+											[style.borderColor]="selectedExerciseIds().has(ex.id) ? 'var(--c-primary)' : 'var(--c-border)'"
+											[style.background]="selectedExerciseIds().has(ex.id) ? 'var(--c-bg-secondary)' : 'transparent'"
+										>
+											<div class="min-w-0">
+												<p class="truncate text-xs font-bold" style="color: var(--c-text-strong)">
+													{{ t(ex.name) }}
+												</p>
+												<p class="mt-0.5 text-[11px]" style="color: var(--c-text-muted)">
+													{{ t(muscleGroupLabels[ex.muscleGroup]) }} ·
+													{{ ex.defaultSets }}×{{ ex.defaultReps }}
+													@if (ex.defaultWeight > 0) {
+														· {{ ex.defaultWeight }} {{ isEn() ? 'kg' : 'кг' }}
+													}
+												</p>
+											</div>
+											<span
+												class="material-symbols-outlined shrink-0 text-[20px]"
+												style="color: var(--c-primary)"
+											>
+												{{ selectedExerciseIds().has(ex.id) ? 'add_task' : 'add_circle' }}
+											</span>
+										</button>
+									}
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Row 2: Selected exercises & Weight/Reps/Sets + Per-exercise verdict -->
+					<div>
+						<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+							<div class="flex items-center gap-2">
+								<span class="material-symbols-outlined text-[20px]" style="color: var(--c-primary)">tune</span>
+								<h2 class="text-base font-black tracking-tight" style="color: var(--c-text-strong)">
+									{{ isEn() ? '3. Weight, reps & sets' : '3. Вага, повтори та підходи' }}
+								</h2>
+							</div>
+							@if (selectedExercises().length > 0) {
+								<button
+									type="button"
+									(click)="clearCurrentWorkout()"
+									class="text-xs font-bold underline-offset-2 hover:underline"
+									style="color: var(--c-text-muted)"
+								>
+									{{ isEn() ? 'Clear exercises' : 'Очистити список' }}
+								</button>
+							}
+						</div>
+
+						@if (evaluatedExercises().length === 0) {
+							<div
+								class="rounded-[var(--radius-card)] border-2 border-dashed border-[var(--c-border)] p-8 text-center"
+								style="background: var(--c-bg-primary)"
+							>
+								<span class="material-symbols-outlined mb-2 text-[36px]" style="color: var(--c-primary)">fitness_center</span>
+								<p class="text-sm font-bold" style="color: var(--c-text-strong)">
+									{{ isEn() ? 'No exercises added yet' : 'Поки не обрано жодної вправи' }}
+								</p>
+								<p class="mt-1 text-xs" style="color: var(--c-text-muted)">
+									{{ isEn() ? 'Select exercises from the list above to configure weight, reps, and sets.' : 'Обери вправи зі списку вище, щоб задати вагу, повторення та підходи.' }}
+								</p>
+							</div>
+						} @else {
+							<div class="space-y-3">
+								@for (item of evaluatedExercises(); track item.entry.uid) {
+									<div
+										class="rounded-[var(--radius-card)] border-2 p-4 transition-all"
+										style="background: var(--c-bg-primary)"
+										[style.borderColor]="levelBorderColor(item.assessment.level)"
+									>
+										<div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+											<!-- Name + Status badge -->
+											<div class="min-w-0 flex-1">
+												<div class="flex flex-wrap items-center gap-2">
+													<h3 class="text-sm font-black" style="color: var(--c-text-strong)">
+														{{ item.definition ? t(item.definition.name) : item.entry.exerciseId }}
+													</h3>
+													@if (item.definition) {
+														<span
+															class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
+															style="background: var(--c-bg-tertiary); color: var(--c-primary)"
+														>
+															{{ t(muscleGroupLabels[item.definition.muscleGroup]) }}
+														</span>
+													}
+													<span
+														class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+														[style.background]="levelBadgeBg(item.assessment.level)"
+														[style.color]="levelTextColor(item.assessment.level)"
+													>
+														<span class="material-symbols-outlined text-[14px]">
+															{{ levelIcon(item.assessment.level) }}
+														</span>
+														<span>{{ t(item.assessment.statusLabel) }}</span>
+													</span>
+												</div>
+
+												<p class="mt-1.5 text-xs leading-relaxed" style="color: var(--c-text-muted)">
+													{{ t(item.assessment.reason) }}
+												</p>
+												@if (item.assessment.suggestion; as tip) {
+													<p
+														class="mt-1 text-xs font-semibold"
+														[style.color]="levelTextColor(item.assessment.level)"
+													>
+														→ {{ t(tip) }}
+													</p>
+												}
+											</div>
+
+											<!-- Numeric inputs: Weight, Reps, Sets + Remove -->
+											<div class="flex flex-wrap items-end gap-2.5 sm:flex-nowrap">
+												<div class="w-24">
+													<label class="mb-1 block text-[11px] font-bold" style="color: var(--c-text-muted)">
+														{{ isEn() ? 'Weight (kg)' : 'Вага (кг)' }}
+													</label>
+													<input
+														type="number"
+														min="0"
+														max="500"
+														step="2.5"
+														[value]="item.entry.weight"
+														(input)="updateEntryField(item.entry.uid, 'weight', $event)"
+														class="w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-2.5 py-1.5 text-sm font-bold outline-none focus:border-[color:var(--c-primary)]"
+														style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
+													/>
+												</div>
+
+												<div class="w-24">
+													<label class="mb-1 block text-[11px] font-bold" style="color: var(--c-text-muted)">
+														{{ 'Повторення' | appTranslate }}
+													</label>
+													<input
+														type="number"
+														min="1"
+														max="100"
+														[value]="item.entry.reps"
+														(input)="updateEntryField(item.entry.uid, 'reps', $event)"
+														class="w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-2.5 py-1.5 text-sm font-bold outline-none focus:border-[color:var(--c-primary)]"
+														style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
+													/>
+												</div>
+
+												<div class="w-24">
+													<label class="mb-1 block text-[11px] font-bold" style="color: var(--c-text-muted)">
+														{{ isEn() ? 'Sets' : 'Підходи' }}
+													</label>
+													<input
+														type="number"
+														min="1"
+														max="20"
+														[value]="item.entry.sets"
+														(input)="updateEntryField(item.entry.uid, 'sets', $event)"
+														class="w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-2.5 py-1.5 text-sm font-bold outline-none focus:border-[color:var(--c-primary)]"
+														style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
+													/>
+												</div>
+
+												<button
+													type="button"
+													(click)="removeExercise(item.entry.uid)"
+													[attr.aria-label]="isEn() ? 'Remove exercise' : 'Видалити вправу'"
+													class="theme-interactive inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-btn)] border border-[var(--c-border)] text-red-500 hover:bg-red-500/10"
+												>
+													<span class="material-symbols-outlined text-[18px]">delete</span>
+												</button>
+											</div>
+										</div>
+									</div>
+								}
+							</div>
+						}
+					</div>
+
+					<!-- Row 3: Overall Workout Quality & What to Change -->
+					<div
+						class="rounded-[var(--radius-card)] border-2 p-5 sm:p-6"
+						style="background: var(--c-bg-primary)"
+						[style.borderColor]="levelBorderColor(workoutAssessment().level)"
+					>
+						<div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+							<div class="flex items-center gap-4">
+								<div
+									class="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border-2 font-black"
+									[style.borderColor]="levelBorderColor(workoutAssessment().level)"
+									[style.background]="levelBadgeBg(workoutAssessment().level)"
+									[style.color]="levelTextColor(workoutAssessment().level)"
+								>
+									<span class="text-2xl leading-none">{{ workoutAssessment().score }}</span>
+									<span class="text-[10px] opacity-80">/ 100</span>
+								</div>
+								<div>
+									<p class="text-[11px] font-bold tracking-wider uppercase" style="color: var(--c-text-muted)">
+										{{ isEn() ? 'Overall Workout Quality' : 'Сумарна якість тренування' }}
+									</p>
+									<h3 class="text-lg font-black sm:text-xl" [style.color]="levelTextColor(workoutAssessment().level)">
+										{{ t(workoutAssessment().summaryTitle) }}
+									</h3>
+									<p class="mt-0.5 text-xs leading-relaxed" style="color: var(--c-text-muted)">
+										{{ t(workoutAssessment().summaryDescription) }}
+									</p>
+								</div>
+							</div>
+
+							<!-- Quick stats -->
+							<div class="grid grid-cols-3 gap-2 sm:flex sm:gap-3">
+								<div class="rounded-[var(--radius-btn)] border border-[var(--c-border)] px-3 py-2 text-center" style="background: var(--c-bg-secondary)">
+									<p class="text-sm font-black" style="color: var(--c-text-strong)">{{ workoutAssessment().totalSets }}</p>
+									<p class="text-[10px] font-semibold" style="color: var(--c-text-muted)">{{ isEn() ? 'Sets' : 'Підходів' }}</p>
+								</div>
+								<div class="rounded-[var(--radius-btn)] border border-[var(--c-border)] px-3 py-2 text-center" style="background: var(--c-bg-secondary)">
+									<p class="text-sm font-black" style="color: var(--c-text-strong)">{{ workoutAssessment().totalVolumeKg }} {{ isEn() ? 'kg' : 'кг' }}</p>
+									<p class="text-[10px] font-semibold" style="color: var(--c-text-muted)">{{ isEn() ? 'Volume' : 'Тоннаж' }}</p>
+								</div>
+								<div class="rounded-[var(--radius-btn)] border border-[var(--c-border)] px-3 py-2 text-center" style="background: var(--c-bg-secondary)">
+									<p class="text-sm font-black" style="color: var(--c-text-strong)">~{{ workoutAssessment().estimatedMinutes }} {{ isEn() ? 'min' : 'хв' }}</p>
+									<p class="text-[10px] font-semibold" style="color: var(--c-text-muted)">{{ isEn() ? 'Time' : 'Час' }}</p>
+								</div>
+							</div>
+						</div>
+
+						<!-- Recommendations: What is better to change -->
+						<div class="mt-5 border-t border-[var(--c-border)] pt-4">
+							<div class="mb-2.5 flex items-center gap-2">
+								<span class="material-symbols-outlined text-[18px]" style="color: var(--c-primary)">tips_and_updates</span>
+								<p class="text-xs font-black tracking-wider uppercase" style="color: var(--c-text-strong)">
+									{{ isEn() ? 'What is better to change' : 'Що краще змінити' }}
+								</p>
+							</div>
+							<ul class="space-y-2">
+								@for (rec of workoutAssessment().recommendations; track $index) {
+									<li class="flex items-start gap-2 text-xs leading-relaxed" style="color: var(--c-text)">
+										<span class="material-symbols-outlined mt-0.5 shrink-0 text-[15px]" style="color: var(--c-primary)">arrow_right</span>
+										<span>{{ t(rec) }}</span>
+									</li>
+								}
+							</ul>
+						</div>
+
+						<!-- Save / Close buttons -->
+						<div class="mt-6 flex flex-wrap items-center justify-end gap-3">
+							<button
+								type="button"
+								(click)="plannerOpen.set(false)"
+								class="theme-interactive inline-flex h-11 items-center rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-5 text-xs font-bold hover:bg-[var(--c-bg-tertiary)]"
+								style="color: var(--c-text-strong)"
+							>
+								{{ isEn() ? 'Close' : 'Закрити' }}
+							</button>
+
+							<button
+								type="button"
+								[disabled]="selectedExercises().length === 0"
+								(click)="saveWorkout()"
+								class="theme-interactive theme-focus inline-flex h-11 items-center gap-2 rounded-[var(--radius-btn)] px-6 text-xs font-bold text-white disabled:opacity-50"
+								style="background: var(--c-primary)"
+							>
+								<span class="material-symbols-outlined text-[18px]">save</span>
+								<span>{{ isEn() ? 'Save workout' : 'Зберегти тренування' }}</span>
+							</button>
+						</div>
+					</div>
+				</div>
+			</section>
+		}
+
+		<!-- Saved Workouts History -->
+		<section class="space-y-4">
+			<div class="flex items-center justify-between">
+				<h2 class="text-lg font-black tracking-tight" style="color: var(--c-text-strong)">
+					{{ isEn() ? 'Saved workouts' : 'Збережені тренування' }}
+				</h2>
+				<span class="text-xs font-bold" style="color: var(--c-text-muted)">
+					{{ savedWorkouts().length }}
+				</span>
+			</div>
+
+			@if (savedWorkouts().length === 0) {
+				<div
+					class="rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-8 text-center"
+					style="background: var(--c-bg-secondary)"
+				>
+					<p class="text-sm font-bold" style="color: var(--c-text-strong)">
+						{{ isEn() ? 'No workouts saved yet' : 'Збережених тренувань ще немає' }}
+					</p>
+					<p class="mt-1 text-xs" style="color: var(--c-text-muted)">
+						{{
+							isEn()
+								? 'Click "Add workout" above to plan a session on the calendar.'
+								: 'Натисни «Додати тренування» вище, щоб спланувати заняття на календарі.'
+						}}
+					</p>
+				</div>
+			} @else {
+				<div class="grid gap-4 md:grid-cols-2">
+					@for (workout of savedWorkouts(); track workout.id) {
+						<div
+							class="relative overflow-hidden rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-5 shadow-[var(--shadow-sm)]"
+							style="background: var(--c-bg-secondary)"
+						>
+							<div
+								class="absolute inset-x-0 top-0 h-1"
+								[style.background]="levelTextColor(workout.level)"
+							></div>
+
+							<div class="flex items-start justify-between gap-3">
+								<div>
+									<p class="text-xs font-bold uppercase" style="color: var(--c-primary)">
+										{{ formatReadableDate(workout.date) }}
+									</p>
+									<p class="mt-0.5 text-sm font-black" style="color: var(--c-text-strong)">
+										{{ workout.exercises.length }} {{ isEn() ? 'exercises' : 'вправ' }} ·
+										{{ workout.totalSets }} {{ isEn() ? 'sets' : 'підх.' }} ·
+										{{ workout.totalVolumeKg }} {{ isEn() ? 'kg' : 'кг' }}
+									</p>
+								</div>
+
+								<span
+									class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black"
+									[style.background]="levelBadgeBg(workout.level)"
+									[style.color]="levelTextColor(workout.level)"
+								>
+									{{ workout.score }}/100
+								</span>
+							</div>
+
+							<ul class="mt-3 space-y-1 border-t border-[var(--c-border)] pt-3">
+								@for (ex of workout.exercises; track ex.uid) {
+									<li class="flex items-center justify-between text-xs" style="color: var(--c-text)">
+										<span class="truncate font-semibold">{{ exerciseName(ex.exerciseId) }}</span>
+										<span class="shrink-0 font-bold" style="color: var(--c-text-muted)">
+											{{ ex.sets }}×{{ ex.reps }}{{ ex.weight > 0 ? ' · ' + ex.weight + (isEn() ? ' kg' : ' кг') : '' }}
+										</span>
+									</li>
+								}
+							</ul>
+
+							<div class="mt-4 flex justify-end gap-2">
+								<button
+									type="button"
+									(click)="loadWorkoutIntoPlanner(workout)"
+									class="theme-interactive inline-flex h-8 items-center gap-1 rounded-[var(--radius-btn)] border border-[var(--c-border)] px-3 text-xs font-bold hover:bg-[var(--c-bg-tertiary)]"
+									style="color: var(--c-text-strong)"
+								>
+									<span class="material-symbols-outlined text-[15px]">edit</span>
+									<span>{{ isEn() ? 'Edit' : 'Редагувати' }}</span>
+								</button>
+								<button
+									type="button"
+									(click)="deleteWorkout(workout.id)"
+									class="theme-interactive inline-flex h-8 items-center gap-1 rounded-[var(--radius-btn)] border border-[var(--c-border)] px-3 text-xs font-bold text-red-500 hover:bg-red-500/10"
+								>
+									<span class="material-symbols-outlined text-[15px]">delete</span>
+									<span>{{ isEn() ? 'Delete' : 'Видалити' }}</span>
+								</button>
+							</div>
+						</div>
+					}
+				</div>
+			}
+		</section>
+	</div>
+</div>
