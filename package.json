@@ -8,7 +8,8 @@
 		"cap:sync": "npx cap sync",
 		"cap:build": "npm run build && npx cap sync",
 		"cap:android": "npm run cap:build && npx cap open android",
-		"cap:run:android": "npm run cap:build && npx cap run android"
+		"cap:run:android": "npm run cap:build && npx cap run android",
+		"apk:debug": "npm run cap:build && cd android && gradlew.bat assembleDebug"
 	},
 	"dependencies": {
 		"@angular/common": "22.2.1",
