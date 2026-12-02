@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
 import { AthleteProfileService } from '../../core/services/athlete-profile.service';
+import { WorkoutHistoryService } from '../../core/services/workout-history.service';
 import {
 	computeRecoverySnapshot,
 	evaluateExercise,
@@ -23,8 +24,6 @@ import {
 	WorkoutExerciseEntry,
 } from './training.model';
 
-const STORAGE_KEY = 'mysport_workouts_v1';
-
 @Component({
 	selector: 'app-training',
 	imports: [RouterLink, AppTranslatePipe],
@@ -34,6 +33,7 @@ export class TrainingComponent {
 	private readonly _languageService = inject(LanguageService);
 	private readonly _platformId = inject(PLATFORM_ID);
 	private readonly _athleteProfileService = inject(AthleteProfileService);
+	private readonly _workoutHistoryService = inject(WorkoutHistoryService);
 
 	protected readonly isEn = computed(() => this._languageService.language() === 'en');
 	protected readonly athleteProfile = this._athleteProfileService.profile;
@@ -50,7 +50,7 @@ export class TrainingComponent {
 	protected readonly muscleGroupLabels = MUSCLE_GROUP_LABELS;
 
 	protected readonly selectedExercises = signal<WorkoutExerciseEntry[]>([]);
-	protected readonly savedWorkouts = signal<SavedWorkout[]>(this._loadSavedWorkouts());
+	protected readonly savedWorkouts = this._workoutHistoryService.workouts;
 
 	protected readonly filteredExercises = computed(() => {
 		const group = this.selectedGroup();
@@ -218,11 +218,7 @@ export class TrainingComponent {
 			createdAt: new Date().toISOString(),
 		};
 
-		const updated = [workout, ...this.savedWorkouts()].sort((a, b) =>
-			b.date.localeCompare(a.date),
-		);
-		this.savedWorkouts.set(updated);
-		this._persistWorkouts(updated);
+		this._workoutHistoryService.addWorkout(workout);
 
 		this.selectedExercises.set([]);
 		this.plannerOpen.set(false);
@@ -240,9 +236,7 @@ export class TrainingComponent {
 	}
 
 	protected deleteWorkout(id: string): void {
-		const updated = this.savedWorkouts().filter((w) => w.id !== id);
-		this.savedWorkouts.set(updated);
-		this._persistWorkouts(updated);
+		this._workoutHistoryService.deleteWorkout(id);
 	}
 
 	protected exerciseName(exerciseId: string): string {
@@ -322,31 +316,6 @@ export class TrainingComponent {
 		const m = String(date.getMonth() + 1).padStart(2, '0');
 		const d = String(date.getDate()).padStart(2, '0');
 		return `${y}-${m}-${d}`;
-	}
-
-	private _loadSavedWorkouts(): SavedWorkout[] {
-		if (!isPlatformBrowser(this._platformId)) {
-			return [];
-		}
-		try {
-			const raw = window.localStorage.getItem(STORAGE_KEY);
-			if (!raw) return [];
-			const parsed = JSON.parse(raw);
-			return Array.isArray(parsed) ? (parsed as SavedWorkout[]) : [];
-		} catch {
-			return [];
-		}
-	}
-
-	private _persistWorkouts(workouts: SavedWorkout[]): void {
-		if (!isPlatformBrowser(this._platformId)) {
-			return;
-		}
-		try {
-			window.localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts));
-		} catch (error) {
-			console.error(error);
-		}
 	}
 
 	private _flashStatus(message: string): void {

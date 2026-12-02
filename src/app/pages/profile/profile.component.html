@@ -56,7 +56,7 @@
 								class="h-2 w-2 rounded-full"
 								style="background: var(--c-primary); box-shadow: 0 0 6px var(--c-neon)"
 							></span>
-							<span>{{ (authService.isAnonymous() ? 'Анонімний' : 'Профіль') | appTranslate }}</span>
+							<span>{{ highestRankCode() ?? ((authService.isAnonymous() ? 'Анонімний' : 'Профіль') | appTranslate) }}</span>
 						</div>
 
 						@if (authService.currentUser(); as user) {
@@ -88,7 +88,6 @@
 				<!-- Actions -->
 				<div class="flex flex-wrap items-center gap-3">
 					@if (authService.isAnonymous()) {
-						<!-- Link with Google button -->
 						<button
 							type="button"
 							(click)="handleLinkGoogle()"
@@ -138,7 +137,7 @@
 			</div>
 		</div>
 
-		<!-- Stats -->
+		<!-- Real Stats -->
 		<div class="mt-8 grid gap-4 sm:grid-cols-3">
 			@for (stat of stats(); track stat.labelKey) {
 				<div
@@ -154,9 +153,136 @@
 					<p class="mt-1 text-xs font-semibold uppercase tracking-widest" style="color: var(--c-text-muted)">
 						{{ stat.labelKey | appTranslate }}
 					</p>
+					@if (stat.subtext) {
+						<p class="mt-1.5 text-xs font-semibold" style="color: var(--c-text)">
+							{{ stat.subtext }}
+						</p>
+					}
 				</div>
 			}
 		</div>
+
+		<!-- Sports Achievements: КМС / МС / МСМК -->
+		<section class="mt-8 space-y-4">
+			<div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+				<div>
+					<h2 class="text-xl font-black tracking-tight" style="color: var(--c-text-strong)">
+						{{ isEn() ? 'Sports Ranks (КМС · МС · МСМК)' : 'Спортивні досягнення (КМС · МС · МСМК)' }}
+					</h2>
+					<p class="mt-0.5 text-xs" style="color: var(--c-text-muted)">
+						{{
+							isEn()
+								? 'Calculated from your logged 3-lift estimated 1RM total (Squat + Bench Press + Deadlift) at body weight'
+								: 'Розраховується за сумою 1ПМ у триборстві (Присідання + Жим лежачи + Станова тяга) зі збережених тренувань при вазі'
+						}}
+						<strong style="color: var(--c-text-strong)">{{ athleteProfile().bodyWeightKg }} {{ isEn() ? 'kg' : 'кг' }}</strong>.
+					</p>
+				</div>
+
+				<a
+					routerLink="/training"
+					class="inline-flex shrink-0 items-center gap-1 text-xs font-bold hover:underline"
+					style="color: var(--c-primary)"
+				>
+					<span>{{ isEn() ? 'Log workouts' : 'Додати тренування' }}</span>
+					<span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+				</a>
+			</div>
+
+			<!-- Recorded bests bar -->
+			<div
+				class="grid grid-cols-2 gap-3 rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-4 sm:grid-cols-4"
+				style="background: var(--c-bg-secondary)"
+			>
+				<div>
+					<p class="text-[11px] font-bold uppercase" style="color: var(--c-text-muted)">{{ 'Присідання' | appTranslate }}</p>
+					<p class="mt-0.5 text-base font-black" style="color: var(--c-text-strong)">{{ bestLifts().squat }} {{ isEn() ? 'kg' : 'кг' }}</p>
+				</div>
+				<div>
+					<p class="text-[11px] font-bold uppercase" style="color: var(--c-text-muted)">{{ 'Жим лежачи' | appTranslate }}</p>
+					<p class="mt-0.5 text-base font-black" style="color: var(--c-text-strong)">{{ bestLifts().bench }} {{ isEn() ? 'kg' : 'кг' }}</p>
+				</div>
+				<div>
+					<p class="text-[11px] font-bold uppercase" style="color: var(--c-text-muted)">{{ 'Станова тяга' | appTranslate }}</p>
+					<p class="mt-0.5 text-base font-black" style="color: var(--c-text-strong)">{{ bestLifts().deadlift }} {{ isEn() ? 'kg' : 'кг' }}</p>
+				</div>
+				<div>
+					<p class="text-[11px] font-bold uppercase" style="color: var(--c-primary)">{{ isEn() ? 'Recorded Total' : 'Сума триборства' }}</p>
+					<p class="mt-0.5 text-base font-black" style="color: var(--c-primary)">{{ bestLifts().total }} {{ isEn() ? 'kg' : 'кг' }}</p>
+				</div>
+			</div>
+
+			<!-- 3 Rank Cards -->
+			<div class="grid gap-4 md:grid-cols-3">
+				@for (rank of ranks(); track rank.id) {
+					<div
+						class="relative overflow-hidden rounded-[var(--radius-card)] border-2 p-5 shadow-[var(--shadow-sm)] transition-all"
+						style="background: var(--c-bg-secondary)"
+						[style.borderColor]="rank.unlocked ? '#10b981' : 'var(--c-border)'"
+					>
+						<div
+							class="absolute inset-x-0 top-0 h-1.5"
+							[style.background]="rank.unlocked ? '#10b981' : 'var(--c-border)'"
+						></div>
+
+						<div class="flex items-start justify-between gap-2">
+							<div>
+								<span
+									class="inline-flex items-center rounded-full px-3 py-1 text-xs font-black tracking-wider"
+									[style.background]="rank.unlocked ? 'rgba(16, 185, 129, 0.16)' : 'var(--c-bg-tertiary)'"
+									[style.color]="rank.unlocked ? '#10b981' : 'var(--c-primary)'"
+								>
+									{{ rank.code }}
+								</span>
+								<h3 class="mt-2 text-sm font-black" style="color: var(--c-text-strong)">
+									{{ isEn() ? rank.titleEn : rank.titleUa }}
+								</h3>
+							</div>
+
+							<span
+								class="material-symbols-outlined text-[24px]"
+								[style.color]="rank.unlocked ? '#10b981' : 'var(--c-text-muted)'"
+							>
+								{{ rank.unlocked ? 'workspace_premium' : 'lock' }}
+							</span>
+						</div>
+
+						<div class="mt-4 space-y-1.5 text-xs" style="color: var(--c-text-muted)">
+							<div class="flex justify-between">
+								<span>{{ isEn() ? 'Target total:' : 'Норматив суми:' }}</span>
+								<strong style="color: var(--c-text-strong)">{{ rank.targetTotalKg }} {{ isEn() ? 'kg' : 'кг' }}</strong>
+							</div>
+							<p class="text-[11px]">
+								≈ {{ rank.targetSquatKg }} / {{ rank.targetBenchKg }} / {{ rank.targetDeadliftKg }} {{ isEn() ? 'kg' : 'кг' }}
+							</p>
+						</div>
+
+						<!-- Progress bar -->
+						<div class="mt-4">
+							<div class="mb-1 flex justify-between text-[11px] font-bold">
+								<span [style.color]="rank.unlocked ? '#10b981' : 'var(--c-text-strong)'">
+									{{ rank.progressPct }}%
+								</span>
+								<span style="color: var(--c-text-muted)">
+									@if (rank.unlocked) {
+										{{ isEn() ? 'Unlocked!' : 'Виконано!' }}
+									} @else {
+										{{ isEn() ? 'Left:' : 'Ще:' }} {{ rank.remainingKg }} {{ isEn() ? 'kg' : 'кг' }}
+									}
+								</span>
+							</div>
+							<div class="h-2 w-full overflow-hidden rounded-full" style="background: var(--c-bg-tertiary)">
+								<div
+									class="h-full rounded-full transition-all"
+									[style.width.%]="rank.progressPct"
+									[style.background]="rank.unlocked ? '#10b981' : 'var(--c-primary)'"
+								></div>
+							</div>
+						</div>
+					</div>
+				}
+			</div>
+		</section>
 
 	</div>
 </div>
