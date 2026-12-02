@@ -45,7 +45,48 @@
 			</div>
 		}
 
-		@if (authService.currentUser(); as user) {
+		@if (externalAuthMode()) {
+			<!-- External system browser (Chrome Custom Tab) handoff screen for mysport APK -->
+			<div
+				class="mt-6 space-y-4 rounded-[var(--radius-card)] border-2 border-[var(--c-border)] p-6"
+				style="background: var(--c-bg-primary)"
+			>
+				@if (authService.nativeAuthRedirectUrl(); as redirectUrl) {
+					<p class="text-sm font-bold" style="color: var(--c-text-strong)">
+						Вхід підтверджено! Повертаємо у mysport...
+					</p>
+					<a
+						[href]="redirectUrl"
+						class="theme-interactive theme-focus flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-btn)] text-sm font-bold text-white"
+						style="background: var(--c-primary)"
+					>
+						<span>Відкрити додаток mysport</span>
+						<span class="material-symbols-outlined text-[18px]">open_in_new</span>
+					</a>
+				} @else {
+					<p class="text-sm font-bold" style="color: var(--c-text-strong)">
+						Вхід у Google для додатку mysport
+					</p>
+					<p class="text-xs" style="color: var(--c-text-muted)">
+						Авторизуйтесь через Google у браузері — після підтвердження ви автоматично повернетесь у додаток.
+					</p>
+					<button
+						type="button"
+						(click)="handleExternalGoogleClick()"
+						[disabled]="isGoogleSigningIn()"
+						class="theme-interactive theme-focus flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-btn)] text-sm font-bold text-white disabled:opacity-60"
+						style="background: var(--c-primary)"
+					>
+						@if (isGoogleSigningIn()) {
+							<span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+							<span>Очікуємо Google...</span>
+						} @else {
+							<span>{{ 'Увійти через Google' | appTranslate }}</span>
+						}
+					</button>
+				}
+			</div>
+		} @else if (authService.currentUser(); as user) {
 			@if (user.isAnonymous) {
 				<!-- Anonymous user: offer account linking -->
 				<div

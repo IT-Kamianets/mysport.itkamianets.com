@@ -1,7 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { Component, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
 	selector: 'app-login',
@@ -9,12 +10,46 @@ import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
 	templateUrl: './login.component.html',
 	styleUrl: './login.component.scss',
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
 	protected readonly authService = inject(AuthService);
 	private readonly _router = inject(Router);
+	private readonly _platformId = inject(PLATFORM_ID);
 
 	protected readonly isGoogleSigningIn = signal(false);
 	protected readonly isAnonSigningIn = signal(false);
+	protected readonly externalAuthMode = signal(false);
+
+	async ngOnInit(): Promise<void> {
+		if (!isPlatformBrowser(this._platformId) || this.authService.isNativeApp) {
+			return;
+		}
+
+		const search = new URLSearchParams(window.location.search);
+		const isExternalBridge =
+			search.get('nativeAuth') === '1' ||
+			window.sessionStorage.getItem('mysport_native_auth') === '1';
+
+		if (!isExternalBridge) {
+			return;
+		}
+
+		this.externalAuthMode.set(true);
+		this.isGoogleSigningIn.set(true);
+		try {
+			await this.authService.handleExternalAuthPage();
+		} finally {
+			this.isGoogleSigningIn.set(false);
+		}
+	}
+
+	protected async handleExternalGoogleClick(): Promise<void> {
+		this.isGoogleSigningIn.set(true);
+		try {
+			await this.authService.completeExternalGooglePopup();
+		} finally {
+			this.isGoogleSigningIn.set(false);
+		}
+	}
 
 	protected async handleGoogleSignIn(): Promise<void> {
 		this.isGoogleSigningIn.set(true);

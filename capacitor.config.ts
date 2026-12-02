@@ -7,11 +7,7 @@ const config: CapacitorConfig = {
 	server: {
 		url: 'https://mysport.itkamianets.com',
 		androidScheme: 'https',
-		allowNavigation: [
-			'mysport.itkamianets.com',
-			'*.firebaseapp.com',
-			'accounts.google.com',
-		],
+		allowNavigation: ['mysport.itkamianets.com'],
 	},
 };
 
