@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+base {
+    archivesName = "mysport"
+}
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -50,4 +54,23 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+afterEvaluate {
+    tasks.named('assembleDebug') {
+        doLast {
+            def debugDir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
+            def sourceApk = new File(debugDir, "mysport-debug.apk")
+            if (!sourceApk.exists()) {
+                sourceApk = new File(debugDir, "app-debug.apk")
+            }
+            if (sourceApk.exists()) {
+                copy {
+                    from sourceApk
+                    into debugDir
+                    rename { "mysport.apk" }
+                }
+            }
+        }
+    }
 }

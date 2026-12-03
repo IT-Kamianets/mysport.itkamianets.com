@@ -7,7 +7,7 @@ import {
 
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import {
 	buildAbsoluteUrl,
 	buildSeoTitleSuffix,
@@ -88,7 +88,13 @@ export const appConfig: ApplicationConfig = {
 				shadowMd: '0 12px 36px rgba(0,0,0,0.95), 0 0 32px rgba(176, 38, 255, 0.5)',
 			},
 		}),
-		provideRouter(routes),
+		provideRouter(
+			routes,
+			withInMemoryScrolling({
+				scrollPositionRestoration: 'top',
+				anchorScrolling: 'enabled',
+			}),
+		),
 		provideClientHydration(withEventReplay()),
 		provideTranslate({
 			defaultLanguage: environment.defaultLanguage,

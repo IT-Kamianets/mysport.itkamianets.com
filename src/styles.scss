@@ -20,8 +20,16 @@ body {
 button,
 a,
 input,
-select {
+select,
+textarea {
 	touch-action: manipulation;
+}
+
+input,
+select,
+textarea {
+	scroll-margin-top: 5rem;
+	scroll-margin-bottom: 5rem;
 }
 
 .theme-interactive {
@@ -80,13 +88,24 @@ select {
 	display: none;
 }
 
-@media (max-width: 1023px) and (orientation: landscape) and (max-height: 540px) {
-	.mobile-topbar,
-	.mobile-bottom-nav {
+/* Keep portrait keyboard from triggering landscape rail, and hide bottom nav while typing */
+@media (max-width: 1023px) {
+	html.keyboard-open .mobile-bottom-nav {
 		display: none !important;
 	}
 
-	.side-rail {
+	html.keyboard-open .app-main-shell {
+		padding-bottom: 1.5rem;
+	}
+}
+
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 540px) {
+	html:not(.keyboard-open) .mobile-topbar,
+	html:not(.keyboard-open) .mobile-bottom-nav {
+		display: none !important;
+	}
+
+	html:not(.keyboard-open) .side-rail {
 		display: flex !important;
 		width: calc(4rem + env(safe-area-inset-left));
 		padding-left: env(safe-area-inset-left);
@@ -95,22 +114,22 @@ select {
 		align-items: center;
 	}
 
-	.side-rail-label {
+	html:not(.keyboard-open) .side-rail-label {
 		display: none !important;
 	}
 
-	.landscape-only-control {
+	html:not(.keyboard-open) .landscape-only-control {
 		display: inline-flex !important;
 	}
 
-	.app-main-shell {
+	html:not(.keyboard-open) .app-main-shell {
 		padding-top: 0;
 		padding-bottom: env(safe-area-inset-bottom);
 		padding-left: calc(4rem + env(safe-area-inset-left));
 		padding-right: env(safe-area-inset-right);
 	}
 
-	.nav-active {
+	html:not(.keyboard-open) .nav-active {
 		box-shadow: inset 3px 0 0 var(--c-primary);
 	}
 }
