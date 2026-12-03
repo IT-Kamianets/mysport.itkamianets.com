@@ -38,6 +38,8 @@ export class TrainingComponent {
 	protected readonly isEn = computed(() => this._languageService.language() === 'en');
 	protected readonly athleteProfile = this._athleteProfileService.profile;
 	protected readonly plannerOpen = signal(false);
+	protected readonly editingWorkoutId = signal<string | null>(null);
+	private readonly _editingWorkoutCreatedAt = signal<string | null>(null);
 	protected readonly statusMessage = signal<string | null>(null);
 
 	protected readonly selectedDate = signal<string>(this._toDateStr(new Date()));
@@ -78,10 +80,16 @@ export class TrainingComponent {
 		() => new Set(this.savedWorkouts().map((workout) => workout.date)),
 	);
 
+	protected readonly workoutsForRecovery = computed(() => {
+		const editingId = this.editingWorkoutId();
+		const all = this.savedWorkouts();
+		return editingId ? all.filter((workout) => workout.id !== editingId) : all;
+	});
+
 	protected readonly recoverySnapshot = computed(() =>
 		computeRecoverySnapshot(
 			this.selectedDate(),
-			this.savedWorkouts(),
+			this.workoutsForRecovery(),
 			this.athleteProfile(),
 		),
 	);
@@ -89,7 +97,7 @@ export class TrainingComponent {
 	protected readonly evaluatedExercises = computed(() => {
 		const profile = this.athleteProfile();
 		const recovery = this.recoverySnapshot();
-		const workouts = this.savedWorkouts();
+		const workouts = this.workoutsForRecovery();
 		return this.selectedExercises().map((entry) => ({
 			entry,
 			definition: EXERCISE_MAP[entry.exerciseId],
@@ -102,7 +110,7 @@ export class TrainingComponent {
 			this.selectedExercises(),
 			this.athleteProfile(),
 			this.selectedDate(),
-			this.savedWorkouts(),
+			this.workoutsForRecovery(),
 		),
 	);
 
@@ -184,6 +192,8 @@ export class TrainingComponent {
 
 	protected clearCurrentWorkout(): void {
 		this.selectedExercises.set([]);
+		this.editingWorkoutId.set(null);
+		this._editingWorkoutCreatedAt.set(null);
 	}
 
 	protected updateEntryField(
@@ -192,8 +202,29 @@ export class TrainingComponent {
 		event: Event,
 	): void {
 		const rawValue = (event.target as HTMLInputElement).value;
-		const parsed = rawValue === '' ? 0 : Number(rawValue);
-		const safeValue = Number.isNaN(parsed) ? 0 : parsed;
+		if (rawValue === '') {
+			this.selectedExercises.update((list) =>
+				list.map((item) => (item.uid === uid ? { ...item, [field]: 0 } : item)),
+			);
+			return;
+		}
+		const parsed = Number(rawValue);
+		const safeValue = _clampEntryField(field, Number.isNaN(parsed) ? 0 : parsed, false);
+
+		this.selectedExercises.update((list) =>
+			list.map((item) => (item.uid === uid ? { ...item, [field]: safeValue } : item)),
+		);
+	}
+
+	protected normalizeEntryField(
+		uid: string,
+		field: 'weight' | 'reps' | 'sets',
+		event: Event,
+	): void {
+		const input = event.target as HTMLInputElement;
+		const parsed = Number(input.value);
+		const safeValue = _clampEntryField(field, Number.isNaN(parsed) ? 0 : parsed, true);
+		input.value = String(safeValue);
 
 		this.selectedExercises.update((list) =>
 			list.map((item) => (item.uid === uid ? { ...item, [field]: safeValue } : item)),
@@ -206,36 +237,60 @@ export class TrainingComponent {
 			return;
 		}
 
-		const assessment = this.workoutAssessment();
+		const editingId = this.editingWorkoutId();
+		const sanitizedEntries = entries.map((item) => ({
+			...item,
+			weight: _clampEntryField('weight', Number(item.weight) || 0, true),
+			reps: _clampEntryField('reps', Number(item.reps) || 1, true),
+			sets: _clampEntryField('sets', Number(item.sets) || 1, true),
+		}));
+
+		const assessment = evaluateWorkout(
+			sanitizedEntries,
+			this.athleteProfile(),
+			this.selectedDate(),
+			this.workoutsForRecovery(),
+		);
 		const workout: SavedWorkout = {
-			id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+			id: editingId ?? `w-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
 			date: this.selectedDate(),
-			exercises: entries.map((item) => ({ ...item })),
+			exercises: sanitizedEntries,
 			score: assessment.score,
 			level: assessment.level,
 			totalVolumeKg: assessment.totalVolumeKg,
 			totalSets: assessment.totalSets,
-			createdAt: new Date().toISOString(),
+			createdAt: this._editingWorkoutCreatedAt() ?? new Date().toISOString(),
 		};
 
 		this._workoutHistoryService.addWorkout(workout);
 
 		this.selectedExercises.set([]);
+		this.editingWorkoutId.set(null);
+		this._editingWorkoutCreatedAt.set(null);
 		this.plannerOpen.set(false);
 		this._flashStatus(
 			this.isEn()
-				? `Workout for ${this.formatReadableDate(workout.date)} saved!`
-				: `Тренування на ${this.formatReadableDate(workout.date)} збережено!`,
+				? `Workout for ${this.formatReadableDate(workout.date)} ${editingId ? 'updated' : 'saved'}!`
+				: `Тренування на ${this.formatReadableDate(workout.date)} ${editingId ? 'оновлено' : 'збережено'}!`,
 		);
 	}
 
 	protected loadWorkoutIntoPlanner(workout: SavedWorkout): void {
+		this.editingWorkoutId.set(workout.id);
+		this._editingWorkoutCreatedAt.set(workout.createdAt);
 		this.selectDate(workout.date);
 		this.selectedExercises.set(workout.exercises.map((item) => ({ ...item })));
 		this.plannerOpen.set(true);
+		if (isPlatformBrowser(this._platformId)) {
+			window.scrollTo({ top: 0, behavior: 'smooth' });
+		}
 	}
 
 	protected deleteWorkout(id: string): void {
+		if (this.editingWorkoutId() === id) {
+			this.editingWorkoutId.set(null);
+			this._editingWorkoutCreatedAt.set(null);
+		}
 		this._workoutHistoryService.deleteWorkout(id);
 	}
 
@@ -324,4 +379,17 @@ export class TrainingComponent {
 			setTimeout(() => this.statusMessage.set(null), 3500);
 		}
 	}
+}
+
+function _clampEntryField(
+	field: 'weight' | 'reps' | 'sets',
+	value: number,
+	enforceMinPositive: boolean,
+): number {
+	if (field === 'weight') {
+		return Math.max(0, Math.min(500, Math.round(value * 10) / 10));
+	}
+	const max = field === 'sets' ? 20 : 100;
+	const min = enforceMinPositive ? 1 : 0;
+	return Math.max(min, Math.min(max, Math.round(value)));
 }

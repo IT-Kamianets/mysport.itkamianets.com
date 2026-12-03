@@ -603,13 +603,19 @@ export function evaluateWorkout(
 		(sum, item) => sum + Math.max(0, Number(item.sets) || 0) * Math.max(0, Number(item.reps) || 0),
 		0,
 	);
-	const totalVolumeKg = entries.reduce(
-		(sum, item) =>
-			sum +
-			Math.max(0, Number(item.weight) || 0) *
-				Math.max(0, Number(item.reps) || 0) *
-				Math.max(0, Number(item.sets) || 0),
-		0,
+	const totalVolumeKg = Math.round(
+		entries.reduce((sum, item) => {
+			const def = EXERCISE_MAP[item.exerciseId];
+			const effectiveWeight =
+				(def ? _bodyweightFactor(def) * profile.bodyWeightKg : 0) +
+				Math.max(0, Number(item.weight) || 0);
+			return (
+				sum +
+				effectiveWeight *
+					Math.max(0, Number(item.reps) || 0) *
+					Math.max(0, Number(item.sets) || 0)
+			);
+		}, 0),
 	);
 	const estimatedMinutes = Math.max(10, Math.round(totalSets * 3 + entries.length * 2));
 

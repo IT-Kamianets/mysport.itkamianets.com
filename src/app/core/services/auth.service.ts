@@ -32,6 +32,7 @@ export class AuthService {
 	private readonly _router = inject(Router);
 	private _app: FirebaseApp | null = null;
 	private _auth: Auth | null = null;
+	private readonly _beforeSignOutHandlers: (() => Promise<void>)[] = [];
 
 	public readonly isNativeApp =
 		isPlatformBrowser(this._platformId) && Capacitor.isNativePlatform();
@@ -227,9 +228,19 @@ export class AuthService {
 		}
 	}
 
+	public registerBeforeSignOut(handler: () => Promise<void>): void {
+		this._beforeSignOutHandlers.push(handler);
+	}
+
 	public async signOut(): Promise<void> {
 		if (!this._auth) return;
 		try {
+			if (this._beforeSignOutHandlers.length > 0) {
+				await Promise.race([
+					Promise.allSettled(this._beforeSignOutHandlers.map((fn) => fn())),
+					new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+				]);
+			}
 			await firebaseSignOut(this._auth);
 			this.currentUser.set(null);
 			this.successMessage.set(null);

@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { LanguageService } from '@wawjs/ngx-translate';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
 
 type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
@@ -48,7 +49,7 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 					<div class="grid grid-cols-2 gap-3 sm:gap-4">
 						<div>
 							<label class="mb-1 block text-xs font-semibold" style="color: var(--c-text-muted)">
-								{{ 'Вага' | appTranslate }} (кг)
+								{{ 'Вага' | appTranslate }} ({{ isEn() ? 'kg' : 'кг' }})
 							</label>
 							<input
 								[ngModel]="weight()"
@@ -109,7 +110,7 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 					{{ 'Одноповторний максимум' | appTranslate }} · {{ selectedExercise() | appTranslate }} ({{ currentFormulaLabel() }})
 				</p>
 				<p class="text-4xl font-black sm:text-5xl" style="color: var(--c-primary)">
-					{{ orm1rm() | number: '1.1-1' }} кг
+					{{ orm1rm() | number: '1.1-1' }} {{ isEn() ? 'kg' : 'кг' }}
 				</p>
 			</div>
 
@@ -125,7 +126,7 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 							<thead>
 								<tr class="border-b-2 border-[var(--c-border)]">
 									<th class="pb-2 text-left font-semibold" style="color: var(--c-text-muted)">%</th>
-									<th class="pb-2 text-right font-semibold" style="color: var(--c-text-muted)">Вага (кг)</th>
+									<th class="pb-2 text-right font-semibold" style="color: var(--c-text-muted)">{{ isEn() ? 'Weight (kg)' : 'Вага (кг)' }}</th>
 									<th class="pb-2 text-right font-semibold" style="color: var(--c-text-muted)">{{ 'Таблиця повторень' | appTranslate }}</th>
 								</tr>
 							</thead>
@@ -142,7 +143,7 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 											{{ row.weight | number: '1.1-1' }}
 										</td>
 										<td class="py-2 text-right" style="color: var(--c-text-muted)">
-											~{{ row.approxReps }} повт.
+											~{{ row.approxReps }} {{ isEn() ? 'reps' : 'повт.' }}
 										</td>
 									</tr>
 								}
@@ -155,6 +156,9 @@ type Formula = 'epley' | 'brzycki' | 'lander' | 'lombardi';
 	`,
 })
 export class OrmComponent {
+	private readonly _languageService = inject(LanguageService);
+
+	readonly isEn = computed(() => this._languageService.language() === 'en');
 	readonly weight = signal(100);
 	readonly reps = signal(5);
 	readonly formula = signal<Formula>('epley');
@@ -175,16 +179,19 @@ export class OrmComponent {
 	];
 
 	readonly orm1rm = computed(() => {
-		const w = this.weight();
-		const r = this.reps();
+		const w = Math.max(0, this.weight());
+		const r = Math.min(36, Math.max(0, this.reps()));
 		if (r <= 0 || w <= 0) return 0;
+		if (r === 1) return w;
 		switch (this.formula()) {
 			case 'epley':
 				return w * (1 + r / 30);
 			case 'brzycki':
-				return r >= 37 ? w : w * (36 / (37 - r));
-			case 'lander':
-				return (100 * w) / (101.3 - 2.67123 * r);
+				return w * (36 / (37 - r));
+			case 'lander': {
+				const denom = 101.3 - 2.67123 * r;
+				return denom > 5 ? (100 * w) / denom : w * (1 + r / 30);
+			}
 			case 'lombardi':
 				return w * Math.pow(r, 0.1);
 		}
@@ -210,12 +217,12 @@ export class OrmComponent {
 
 	updateWeight(value: number | string | null): void {
 		const parsed = Number(value);
-		this.weight.set(Number.isFinite(parsed) ? parsed : 0);
+		this.weight.set(Number.isFinite(parsed) ? Math.max(0, Math.min(1000, parsed)) : 0);
 	}
 
 	updateReps(value: number | string | null): void {
 		const parsed = Number(value);
-		this.reps.set(Number.isFinite(parsed) ? parsed : 0);
+		this.reps.set(Number.isFinite(parsed) ? Math.max(0, Math.min(36, Math.round(parsed))) : 0);
 	}
 
 	private _approxReps(pct: number): number {

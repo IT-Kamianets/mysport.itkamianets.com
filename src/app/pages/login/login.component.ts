@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Component, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { LanguageService } from '@wawjs/ngx-translate';
 import { AppTranslatePipe } from '../../core/i18n/translate.pipe';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -12,9 +13,11 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class LoginComponent implements OnInit {
 	protected readonly authService = inject(AuthService);
+	private readonly _languageService = inject(LanguageService);
 	private readonly _router = inject(Router);
 	private readonly _platformId = inject(PLATFORM_ID);
 
+	protected readonly isEn = computed(() => this._languageService.language() === 'en');
 	protected readonly isGoogleSigningIn = signal(false);
 	protected readonly isAnonSigningIn = signal(false);
 	protected readonly externalAuthMode = signal(false);

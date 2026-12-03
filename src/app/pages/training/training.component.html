@@ -406,6 +406,7 @@
 														step="2.5"
 														[value]="item.entry.weight"
 														(input)="updateEntryField(item.entry.uid, 'weight', $event)"
+														(blur)="normalizeEntryField(item.entry.uid, 'weight', $event)"
 														class="h-11 w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-2 text-center text-sm font-bold outline-none focus:border-[color:var(--c-primary)] sm:h-10 sm:px-2.5 sm:text-left"
 														style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
 													/>
@@ -422,6 +423,7 @@
 														max="100"
 														[value]="item.entry.reps"
 														(input)="updateEntryField(item.entry.uid, 'reps', $event)"
+														(blur)="normalizeEntryField(item.entry.uid, 'reps', $event)"
 														class="h-11 w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-2 text-center text-sm font-bold outline-none focus:border-[color:var(--c-primary)] sm:h-10 sm:px-2.5 sm:text-left"
 														style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
 													/>
@@ -438,6 +440,7 @@
 														max="20"
 														[value]="item.entry.sets"
 														(input)="updateEntryField(item.entry.uid, 'sets', $event)"
+														(blur)="normalizeEntryField(item.entry.uid, 'sets', $event)"
 														class="h-11 w-full rounded-[var(--radius-btn)] border-2 border-[var(--c-border)] px-2 text-center text-sm font-bold outline-none focus:border-[color:var(--c-primary)] sm:h-10 sm:px-2.5 sm:text-left"
 														style="background: var(--c-bg-secondary); color: var(--c-text-strong)"
 													/>
@@ -543,7 +546,13 @@
 								style="background: var(--c-primary)"
 							>
 								<span class="material-symbols-outlined text-[18px]">save</span>
-								<span>{{ isEn() ? 'Save workout' : 'Зберегти тренування' }}</span>
+								<span>
+									@if (editingWorkoutId()) {
+										{{ isEn() ? 'Update workout' : 'Оновити тренування' }}
+									} @else {
+										{{ isEn() ? 'Save workout' : 'Зберегти тренування' }}
+									}
+								</span>
 							</button>
 						</div>
 					</div>

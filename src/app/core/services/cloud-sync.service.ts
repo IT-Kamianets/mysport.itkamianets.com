@@ -81,6 +81,19 @@ export class CloudSyncService {
 			return;
 		}
 
+		this._authService.registerBeforeSignOut(() => this.flushPendingPush());
+
+		const onPageHide = () => {
+			void this.flushPendingPush();
+		};
+		const onVisibilityChange = () => {
+			if (document.visibilityState === 'hidden') {
+				void this.flushPendingPush();
+			}
+		};
+		window.addEventListener('pagehide', onPageHide);
+		document.addEventListener('visibilitychange', onVisibilityChange);
+
 		// Track auth transitions and start/stop real-time Firestore sync per user.
 		effect(() => {
 			const user = this._authService.currentUser();
@@ -147,6 +160,19 @@ export class CloudSyncService {
 				}
 			});
 		});
+	}
+
+	/**
+	 * Immediately flushes any debounced pending cloud write before sign-out or app backgrounding.
+	 */
+	public async flushPendingPush(): Promise<void> {
+		if (!isPlatformBrowser(this._platformId) || this._pushTimer === null || !this._activeUid) {
+			return;
+		}
+		this._clearPushTimer();
+		if (this._initialMergeDone) {
+			await this._pushToCloud(this._activeUid);
+		}
 	}
 
 	/**
